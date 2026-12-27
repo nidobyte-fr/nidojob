@@ -13,8 +13,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
+from urllib.parse import urlsplit
 
-from . import networks, sites
+from . import generic, networks, sites
 from .net import Client, FetchError, Protected, Stopped
 from .store import Store, now
 from .text import norm
@@ -155,6 +156,38 @@ class Engine:
         with Client() as client:
             self.store.save_detail(offer["id"], sites.enrich(client, {**offer, **offer["raw"]}))
         self.store.rematch([offer["id"]], quiet=True)
+
+    def capture(self, url: str, html: str, name: str | None) -> dict:
+        """Page envoyée par l'extension du navigateur : liste d'offres, ou fiche d'une annonce."""
+        address, host = generic.canonical(url), urlsplit(url).hostname or ""
+        known = [o for o in self.store.offers("instr(url, ?) > 0", (host,)) if generic.canonical(o["url"]) == address]
+        if known:
+            sites.refuse_challenge(html, url)
+            detail = generic.read_detail(html, url)
+            if len(detail["description"] or "") < 40:
+                raise FetchError("Le texte de l'annonce n'est pas encore affiché. Attendez la fin du chargement, puis réessayez.")
+            for offer in known:
+                self.store.save_detail(offer["id"], sites.complete({**offer, **offer["raw"]}, dict(detail)))
+            self.store.rematch([o["id"] for o in known], quiet=True)
+            self.revision += 1
+            return {"kind": "offer", "title": known[0]["title"], "added": 0}
+        found = sites.from_browser(html, url)
+        offers = found["offers"]
+        site = next((s for s in self.store.sites() if s["kind"] == "import" and urlsplit(s["url"]).hostname == host), None)
+        if not site:
+            if not (name or "").strip():
+                parts = host.split(".")
+                guess = found["company"] or (parts[-2] if len(parts) >= 2 else host).replace("-", " ").title()
+                return {"kind": "new", "company": guess, "total": len(offers), "sample": [o["title"] for o in offers[:4]]}
+            root = f"{urlsplit(url).scheme}://{urlsplit(url).netloc}"
+            site = self.store.site(self.store.add_site(name.strip(), root, "import", "Pages envoyées depuis votre navigateur", {"list_url": url}))
+        newest = self.store.newest()
+        self.add_offers(site["id"], offers)
+        self.revision += 1
+        added, kept, _ = self.store.since(newest)
+        if found["single"]:
+            return {"kind": "offer", "title": offers[0]["title"], "added": added}
+        return {"kind": "list", "read": len(offers), "added": added, "kept": kept}
 
     def paste(self, html: str, url: str) -> str:
         key = uuid.uuid4().hex

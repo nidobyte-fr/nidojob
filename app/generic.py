@@ -459,7 +459,7 @@ _LABELS = {
 
 
 # Sites qui publient les offres de nombreux employeurs : leur nom n'est pas celui de l'entreprise.
-BOARDS = {"candidat.francetravail.fr"}
+BOARDS = {"candidat.francetravail.fr", "www.leboncoin.fr"}
 # Boutons et mentions qui entourent l'annonce, sans rapport avec le poste.
 _ACTION = re.compile(r"^(aide|retour( .*)?|postuler( (a|en|sur|avec|maintenant|directement)\b.{0,160})?|je postule|apply( now)?|(ajouter|enregistrer|sauvegarder) .*(selection|favoris?|offre)( .*)?|offre ajoutee .*|"
                      r"envoyer (a|par) .{0,30}|partager( .{0,40})?|share|voir plus d options de partage|imprimer|signaler( .{0,40})?|localiser|deja vu|"
@@ -521,6 +521,10 @@ def _microdata(soup: BeautifulSoup) -> dict:
     employer = scope.find(attrs={"itemprop": "hiringOrganization"})
     return {"scope": scope, "title": value("title"), "posted": sane_date(parse_date(value("datePosted"))), "contract": value("employmentType"),
             "company": ((value("name", employer) or squash(employer.get("content") or employer.get_text(" "))) or None) if employer else None}
+
+
+def has_microdata(soup: BeautifulSoup) -> bool:
+    return len(soup.find_all(attrs={"itemtype": re.compile(r"schema\.org/JobPosting", re.I)})) == 1
 
 
 def read_detail(html: str, url: str) -> dict:

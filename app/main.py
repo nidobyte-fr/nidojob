@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
+import json
 import logging
 import os
 import re
 import secrets
 import time
+import zipfile
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -31,6 +34,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 DATA = Path(os.environ.get("NIDOJOB_DATA", "/data"))
 WEB = Path(__file__).parent / "web"
 # En add-on, seul le proxy Ingress du Supervisor (déjà authentifié par Home Assistant) est accepté.
+EXTENSION = Path(__file__).parent / "extension"
+EXTENSION_VERSION = json.loads((EXTENSION / "manifest.json").read_text())["version"]
 INGRESS_PEER = "172.30.32.2"
 ADDON = bool(os.environ.get("SUPERVISOR_TOKEN"))
 PASSWORD = os.environ.get("NIDOJOB_PASSWORD", "")
@@ -182,6 +187,12 @@ class Paste(BaseModel):
     html: str = Field(min_length=1, max_length=8_000_000)
 
 
+class Capture(BaseModel):
+    url: str = Field(pattern=r"^https?://", max_length=2000)
+    html: str = Field(min_length=1, max_length=8_000_000)
+    name: str | None = Field(None, max_length=80)
+
+
 class Collect(BaseModel):
     sources: list[str] | None = Field(None, max_length=500)
     filters: list[int] | None = Field(None, max_length=200)
@@ -228,7 +239,7 @@ class Settings(BaseModel):
 @app.get("/api/state")
 def state():
     settings = engine.settings()
-    return {"version": VERSION, "addon": ADDON, "running": engine.busy(), "step": engine.state["step"],
+    return {"version": VERSION, "extension": EXTENSION_VERSION, "addon": ADDON, "running": engine.busy(), "step": engine.state["step"],
             "progress": {k: v for k, v in engine.progress.items() if k not in ("done", "problems")}, "stopping": engine.busy() and engine.cancelled.is_set(),
             "revision": engine.revision, "report": engine.report,
             "last_run": engine.state["last_run"], "next_run": engine.state["next_run"], "searches": store.searches(),
@@ -393,6 +404,23 @@ def site_create(body: NewSite):
     # Les offres de l'aperçu rejoignent la base locale ; le reste vient avec la première collecte.
     engine.add_offers(site_id, result["offers"])
     return {"id": site_id}
+
+
+@app.post("/api/capture")
+def capture(body: Capture):
+    """Page affichée dans le navigateur de l'utilisateur et envoyée par l'extension."""
+    return {**engine.capture(body.url, body.html, body.name), "extension": EXTENSION_VERSION}
+
+
+@app.get("/api/extension.zip")
+def extension():
+    """Extension Chrome, prête à être décompressée puis chargée."""
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(EXTENSION.iterdir()):
+            archive.write(path, f"nidojob-extension/{path.name}")
+    return Response(data.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="nidojob-extension-{EXTENSION_VERSION}.zip"'})
 
 
 @app.post("/api/analyses/paste")

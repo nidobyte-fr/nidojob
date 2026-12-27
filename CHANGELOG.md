@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- **Extension Chrome**, à télécharger dans l'onglet Entreprises : un clic envoie à NidoJob la page
+  que vous regardez, liste d'offres ou annonce avec son texte complet. Elle passe par votre onglet
+  NidoJob : aucun port à ouvrir, aucun mot de passe à lui donner.
+
 ## 0.3.6
 
 - Filtres : une annonce au texte non lu, où aucun mot-clé n'a été trouvé, n'est plus affichée par

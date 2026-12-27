@@ -40,6 +40,20 @@ un lien et une date pour chacun. Le rapprochement se fait par le lien d'origine 
 site d'emploi le donne, sinon par le titre, l'entreprise, le lieu et le contrat. Seuls les
 sites collectés sont connus.
 
+## Extension Chrome
+
+Pour les sites que NidoJob ne peut pas lire seul. Vous ouvrez la page dans Chrome, un clic
+l'envoie à NidoJob : une liste d'offres, ou une annonce avec son texte complet. Dans l'onglet
+**Entreprises**, le bouton **Extension Chrome** permet de la télécharger et explique comment
+l'installer. Elle fonctionne sur un ordinateur, pas sur Chrome pour Android.
+
+- Elle n'agit que quand vous cliquez, sur l'onglet affiché. Elle ne demande rien au site et ne
+  tourne pas les pages : affichez la suivante, puis recommencez.
+- Elle remet la page à votre onglet NidoJob, qui l'enregistre avec votre session. S'il est fermé,
+  elle l'ouvre à côté. NidoJob n'ouvre aucun accès supplémentaire.
+- Elle ne copie ni les champs de formulaire, ni les images, ni les scripts.
+- Chrome lui donne accès à une seule adresse, celle de votre NidoJob, que vous autorisez.
+
 ## Filtres
 
 | Critère | Effet |

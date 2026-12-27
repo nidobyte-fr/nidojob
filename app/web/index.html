@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-nidojob>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -485,7 +485,7 @@ async function openOffer(o) {
       }
       if (r.description) desc.replaceChildren(...readable(r.description, o.title), r.again ? h("button", { class: "btn small", style: "margin-top:12px", onclick: () => read(true) }, "Relire l'annonce sur le site") : "");
       else desc.replaceChildren(r.excerpt ? h("p", null, r.excerpt) : "", h("p", { class: "muted small" }, r.script
-        ? (r.excerpt ? "Extrait donné par la liste d'offres. " : "Lancez une collecte pour obtenir l'extrait de cette annonce. ") + "Ce site n'affiche le texte complet que dans un navigateur : cliquez sur « Voir l'annonce »."
+        ? (r.excerpt ? "Extrait donné par la liste d'offres. " : "Lancez une collecte pour obtenir l'extrait de cette annonce. ") + "Ce site n'affiche le texte complet que dans un navigateur : cliquez sur « Voir l'annonce ». L'extension Chrome (onglet Entreprises) peut ensuite l'enregistrer ici."
         : "Cette source ne fournit pas la description. Ouvrez l'annonce sur le site pour la lire."));
     } catch (e) {
       if (again) { desc.replaceChildren(...old); toast("Annonce non relue : " + e.message); }
@@ -666,7 +666,7 @@ function editSearch(old) {
 
 /* --- Entreprises --- */
 const stateTag = x => x.status === "erreur" ? h("span", { class: "tag err" }, "En erreur") : x.status === "partiel" ? h("span", { class: "tag warn" }, "Partiel") : x.status === "ok" ? h("span", { class: "tag ok" }, "OK") : h("span", { class: "tag" }, "En attente");
-VIEWS.sites = () => [h("div", { class: "head" }, h("h2", null, "Pages emploi d'entreprises"), h("button", { class: "btn primary", onclick: () => addSite() }, "Ajouter une entreprise")),
+VIEWS.sites = () => [h("div", { class: "head" }, h("h2", null, "Pages emploi d'entreprises"), h("div", { class: "row" }, h("button", { class: "btn", onclick: extensionDialog }, "Extension Chrome"), h("button", { class: "btn primary", onclick: () => addSite() }, "Ajouter une entreprise"))),
   S.sites.length ? "" : h("div", { class: "empty" }, h("h2", null, "Aucune entreprise"), "Collez l'adresse d'une page emploi : l'outil cherche comment la lire et vous montre les offres trouvées."),
   ...S.sites.map(s => h("div", { class: "card" }, h("div", { class: "line wrap" }, h("div", { class: "grow" }, h("div", { class: "row" }, h("h3", null, s.name), sourceState("site:" + s.id) ? null : s.enabled ? stateTag(s) : h("span", { class: "tag" }, "En pause")),
     h("div", { class: "muted small" }, h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url.replace(/^https?:\/\//, "").slice(0, 60)), ` · ${s.method}`),
@@ -690,7 +690,7 @@ function addSite() {
     const { id } = await api("analyses", "POST", { url: url.value.trim() });
     for (;;) {
       const r = await api("analyses/" + id); if (mine !== seq) return;
-      if (r.done) { r.error ? out.replaceChildren(h("div", { class: "note err" }, r.error), h("button", { class: "btn", onclick: () => pasteDialog(null, url.value) }, "Coller la page depuis mon navigateur")) : found(id, r.result); return; }
+      if (r.done) { r.error ? out.replaceChildren(h("div", { class: "note err" }, r.error), h("button", { class: "btn", onclick: () => pasteDialog(null, url.value) }, "Coller la page depuis mon navigateur"), h("button", { class: "btn", style: "margin-left:8px", onclick: extensionDialog }, "Extension Chrome")) : found(id, r.result); return; }
       out.replaceChildren(h("p", { class: "muted" }, h("span", { class: "spin" }), r.step)); await new Promise(z => setTimeout(z, 700));
     } }) }, "Analyser");
   const read = address => { url.value = address; go.click(); };
@@ -711,6 +711,24 @@ function addSite() {
   show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Ajouter une entreprise"), closeBtn()), h("label", { class: "f", for: "s-url" }, "Adresse de sa page emploi ou d'un flux RSS"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, go),
     h("p", { class: "help" }, "La page qui liste les offres donne le meilleur résultat. Une page d'accueil « Carrières » ou un flux RSS d'offres marchent aussi."), out), foot);
   url.focus();
+}
+
+function extensionDialog() {
+  const code = t => h("strong", null, t);
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Extension Chrome"), closeBtn()),
+    h("p", null, "Pour les sites que NidoJob ne peut pas lire seul : vous ouvrez la page dans Chrome, un clic l'envoie ici. Elle enregistre une liste d'offres, ou le texte complet d'une annonce."),
+    h("p", { class: "muted small" }, "Sur un ordinateur seulement : Chrome pour Android n'accepte pas les extensions."),
+    h("h3", { style: "margin-top:14px" }, "Installer"),
+    h("ol", null, h("li", null, "Téléchargez l'extension avec le bouton ci-dessous, puis décompressez-la dans un dossier que vous garderez."),
+      h("li", null, "Dans Chrome, ouvrez l'adresse ", code("chrome://extensions"), " et activez le ", code("Mode développeur"), " en haut à droite."),
+      h("li", null, "Cliquez sur ", code("Charger l'extension non empaquetée"), " et choisissez le dossier ", code("nidojob-extension"), "."),
+      h("li", null, "Cliquez sur la pièce de puzzle à droite de la barre d'adresse, puis sur l'épingle à côté de NidoJob : son icône reste visible."),
+      h("li", null, "Revenez sur cette page NidoJob, cliquez sur l'icône, sur ", code("Relier"), ", puis ", code("Autoriser"), ". Une coche confirme la liaison.")),
+    h("h3", { style: "margin-top:14px" }, "Utiliser"),
+    h("p", null, "Affichez une liste d'offres ou une annonce, cliquez sur l'icône, puis sur ", code("Envoyer"), ". Pour la page suivante, affichez-la et recommencez."),
+    h("h3", { style: "margin-top:14px" }, "Mettre à jour"),
+    h("p", null, "Téléchargez la nouvelle version, remplacez le contenu du dossier, puis cliquez sur la flèche de rechargement dans ", code("chrome://extensions"), ".")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Fermer"), h("a", { class: "btn primary", href: "api/extension.zip", download: `nidojob-extension-${S.extension}.zip` }, `Télécharger (version ${S.extension})`)));
 }
 
 function pasteDialog(site, address) {

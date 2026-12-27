@@ -139,6 +139,24 @@ def from_paste(html: str, url: str) -> dict:
             "total": len(offers), "company": (host[-2] if len(host) >= 2 else host[0]).replace("-", " ").title(), "complete": False, "warning": None}
 
 
+def from_browser(html: str, url: str) -> dict:
+    """Page affichée dans le navigateur de l'utilisateur : {"offers", "single", "company"}."""
+    refuse_challenge(html, url)
+    soup = generic.soup_of(html)
+    # Une seule annonce décrite par la page : c'est sa fiche. Plusieurs, ou aucune : une liste.
+    if len(generic.job_postings(soup)) == 1 or generic.has_microdata(soup):
+        detail = generic.read_detail(html, url)
+        if detail.get("title") and detail.get("description"):
+            address = generic.canonical(url)
+            return {"single": True, "company": detail.get("company"), "offers": [{**detail, "id": address, "url": address}]}
+    offers, _ = generic.offers_in(html, url, soup)
+    data = generic.offers_in_json(soup, url)
+    offers = data if len(data) > len(offers) else offers
+    if not offers:
+        raise FetchError("Aucune offre reconnue sur cette page. Affichez la liste des offres, ou une annonce dans son propre onglet.")
+    return {"single": False, "company": None, "offers": offers}
+
+
 def _company(page: Page) -> str | None:
     tag = page.soup.find("meta", property="og:site_name")
     if tag and tag.get("content"):
@@ -286,7 +304,11 @@ def enrich(client: Client, offer: dict) -> dict:
         return offer
     response = client.fetch(offer["url"])
     refuse_challenge(response.text, offer["url"])
-    detail = generic.read_detail(response.text, offer["url"])
+    return complete(offer, generic.read_detail(response.text, offer["url"]))
+
+
+def complete(offer: dict, detail: dict) -> dict:
+    """Ajoute à une offre ce que dit sa page."""
     if offer.get("rough") and detail.get("title"):
         offer["title"] = detail["title"]
     for key in ("contract", "posted", "remote"):

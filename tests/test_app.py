@@ -480,3 +480,74 @@ def test_bilan_cite_les_sources_en_erreur(client, web):
     main.store.update_site(site, config={"list_url": web.url + "/nulle-part"})
     collect(client, f"site:{site}")
     assert client.get("/api/state").json()["report"]["problems"] == ["Petit"]
+
+
+def send(client, url, html, **more):
+    return client.post("/api/capture", json={"url": url, "html": html, **more})
+
+
+LISTE = "<html><body><ul>" + "".join(f'<li><a href="https://emploi.exemple.fr/offres/{i}-poste"><h3>{t}</h3></a> Caen (14) CDI</li>' for i, t in enumerate(("Soudeur", "Cariste", "Acheteur"), 100)) + "</ul></body></html>"
+
+
+def test_extension_liste(client):
+    client.post("/api/searches", json={"name": "Atelier", "titles": ["soudeur"]})
+    url = "https://emploi.exemple.fr/offres?page=1"
+    first = send(client, url, LISTE).json()
+    # Site inconnu : rien n'est enregistré avant que l'utilisateur ait confirmé et donné un nom.
+    assert (first["kind"], first["company"], first["total"], first["sample"]) == ("new", "Exemple", 3, ["Soudeur", "Cariste", "Acheteur"])
+    assert client.get("/api/state").json()["sites"] == []
+    revision = client.get("/api/state").json()["revision"]
+    done = send(client, url, LISTE, name="Exemple SA").json()
+    assert (done["kind"], done["read"], done["added"], done["kept"]) == ("list", 3, 3, 1)
+    state = client.get("/api/state").json()
+    assert [(s["name"], s["kind"], s["offers"]) for s in state["sites"]] == [("Exemple SA", "import", 3)] and state["revision"] > revision
+    # Page suivante du même site : plus de question, seules les nouvelles s'ajoutent.
+    again = send(client, "https://emploi.exemple.fr/offres?page=2", LISTE.replace("102-poste", "103-poste")).json()
+    assert (again["read"], again["added"]) == (3, 1) and len(client.get("/api/state").json()["sites"]) == 1
+
+
+def test_extension_annonce(client):
+    client.post("/api/searches", json={"name": "Atelier", "titles": ["soudeur"], "keywords": ["inox"]})
+    send(client, "https://emploi.exemple.fr/offres", LISTE, name="Exemple SA")
+    url = "https://emploi.exemple.fr/offres/100-poste"
+    assert client.get("/api/state").json()["searches"][0]["total"] == 0
+    empty = send(client, url, "<html><body><h1>Soudeur</h1></body></html>")
+    assert empty.status_code == 400 and "pas encore affiché" in empty.json()["detail"]
+    page = "<html><body><h1>Soudeur</h1><p>Vous assemblez des cuves en inox dans notre atelier de Caen, en équipe.</p></body></html>"
+    assert send(client, url + "?utm_source=x", page).json()["kind"] == "offer"
+    assert client.get("/api/state").json()["searches"][0]["total"] == 1
+    offer = next(o for o in client.get("/api/offers").json() if o["url"] == url)
+    assert "inox" in client.get(f"/api/offers/{offer['id']}").json()["description"]
+
+
+def test_extension_annonce_inconnue(client):
+    """Une annonce ouverte directement est ajoutée seule, sans les offres suggérées."""
+    page = """<html><body><div itemscope itemtype="https://schema.org/JobPosting"><h1>Chef d'atelier</h1><div itemprop="description"><p>Vous dirigez un atelier de vingt personnes et suivez la qualité des pièces produites chaque jour.</p></div>
+    <div itemprop="hiringOrganization"><span itemprop="name">Forge du Nord</span></div></div><ul><li><a href="/job/2222">Un autre poste</a></li><li><a href="/job/3333">Encore un autre</a></li></ul></body></html>"""
+    url = "https://jobs.portail.fr/job/1111"
+    first = send(client, url, page).json()
+    assert (first["kind"], first["company"], first["sample"]) == ("new", "Forge du Nord", ["Chef d'atelier"])
+    done = send(client, url, page, name="Forge du Nord").json()
+    assert (done["kind"], done["added"]) == ("offer", 1)
+    offers = client.get("/api/offers?everything=1").json()
+    assert [(o["title"], o["company"]) for o in offers] == [("Chef d'atelier", "Forge du Nord")]
+
+
+def test_extension_refus(client):
+    assert send(client, "https://emploi.exemple.fr/", "<html><body>Bonjour</body></html>").status_code == 400
+    assert send(client, "file:///etc/passwd", LISTE).status_code == 422
+    assert client.post("/api/capture", json={"url": "https://a.fr/", "html": LISTE}, headers={"X-NidoJob": "0"}).status_code == 403
+
+
+def test_extension_a_telecharger(client):
+    import io
+    import json as js
+    import zipfile
+    answer = client.get("/api/extension.zip")
+    archive = zipfile.ZipFile(io.BytesIO(answer.content))
+    manifest = js.loads(archive.read("nidojob-extension/manifest.json"))
+    assert manifest["version"] == client.get("/api/state").json()["extension"] and manifest["version"] in answer.headers["content-disposition"]
+    # Aucun accès permanent aux sites : seulement l'onglet cliqué, et l'adresse que l'utilisateur autorise.
+    assert "host_permissions" not in manifest and "content_scripts" not in manifest and manifest["permissions"] == ["activeTab", "scripting", "storage"]
+    for name in ("background.js", "popup.html", "popup.js", "icon.png"):
+        assert f"nidojob-extension/{name}" in archive.namelist()

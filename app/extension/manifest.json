@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "NidoJob",
+  "version": "1.0.0",
+  "description": "Envoie à votre NidoJob la page d'offres d'emploi que vous regardez.",
+  "minimum_chrome_version": "110",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Envoyer cette page à NidoJob", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+J" } } },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}
