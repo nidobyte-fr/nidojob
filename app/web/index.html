@@ -73,7 +73,7 @@ label.f { display:block; font-weight:600; margin:16px 0 5px; } .help { color:var
 .boxes { flex-basis:100%; gap:6px 16px; flex-wrap:wrap; }
 @media (hover:hover) { .offer:hover { border-color:var(--accent); } }
 .offer.new h3::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-right:8px; vertical-align:middle; }
-.offer.seen { background:transparent; } .offer.seen h3 { font-weight:500; color:var(--muted); }
+.seenall { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .offer.seen { background:transparent; } .offer.seen h3 { font-weight:500; color:var(--muted); }
 #toast button { border:0; background:none; color:inherit; font-weight:700; text-decoration:underline; margin-left:12px; cursor:pointer; }
 .offer .meta { color:var(--muted); font-size:.92rem; } .offer .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .offer .acts { display:flex; gap:6px; align-items:start; } .offer .when { color:var(--muted); font-size:.86rem; white-space:nowrap; text-align:right; }
@@ -378,6 +378,17 @@ async function setStatus(o, status, quiet) {
   o.status = status; frame(); draw();
   if (!quiet) toast(STATUS[status] + (tracked(o) && !TRACKED.includes(before) ? ", à retrouver dans l'onglet Suivi" : ""), status === "ecartee" ? () => setStatus(o, before, true) : null);
 }
+/* Marque ces nouvelles offres comme vues. Annuler ne reprend que celles qui n'ont pas changé d'état entre-temps. */
+async function markSeen(rows) {
+  const chosen = new Set(rows.map(o => o.id));
+  const change = async (from, to) => {
+    const some = offers.filter(o => chosen.has(o.id) && o.status === from);
+    if (some.length) await api("offers/status", "POST", { ids: some.flatMap(ids), status: to });
+    some.forEach(o => o.status = to); frame(); draw(); return some.length;
+  };
+  const n = await change("nouvelle", "vue");
+  toast(plural(n, "offre marquée comme vue", "offres marquées comme vues"), () => change("vue", "nouvelle"));
+}
 let shown = 60;
 const VIEWS = {};
 VIEWS.offres = () => {
@@ -399,11 +410,13 @@ VIEWS.offres = () => {
     const without = (key, test) => { const chosen = filter[key]; filter[key] = true; const n = visible().filter(test).length; filter[key] = chosen; return n; };
     const unread = filter.terms.length && filter.found ? without("unread", o => filter.found.unread.has(o.id)) : 0;
     const unknown = filter.search === EVERYTHING ? 0 : without("blind", o => blind(o) && !tracked(o));
-    const fresh = rows.filter(o => o.status === "nouvelle"), scope = filter.search === EVERYTHING ? offers.length : offers.filter(o => sure(o) || (filter.blind && kept(o))).length;
+    const fresh = rows.filter(o => o.status === "nouvelle"), near = rows.slice(0, shown).filter(o => o.status === "nouvelle"), scope = filter.search === EVERYTHING ? offers.length : offers.filter(o => sure(o) || (filter.blind && kept(o))).length;
     count.textContent = plural(rows.length, "offre affichée", "offres affichées") + (scope > rows.length ? ` sur ${scope}` : "") + (S.running ? ", collecte en cours" : "");
     list.replaceChildren(
       h("div", { class: "head" }, count,
-        fresh.length ? h("button", { class: "btn small", onclick: act(async () => { await api("offers/status", "POST", { ids: fresh.flatMap(o => [o.id, ...o.also.map(a => a.id)]), status: "vue" }); fresh.forEach(o => o.status = "vue"); frame(); draw(); }) }, "Tout marquer comme vu") : null),
+        fresh.length ? h("span", { class: "seenall" }, h("span", { class: "small muted" }, "Marquer comme vues :"),
+          near.length && near.length < fresh.length ? h("button", { class: "btn small", onclick: act(() => markSeen(near)) }, plural(near.length, "nouvelle affichée", "nouvelles affichées")) : null,
+          h("button", { class: "btn small", onclick: act(() => markSeen(fresh)) }, near.length < fresh.length ? `toutes les nouvelles (${fresh.length})` : plural(fresh.length, "nouvelle", "nouvelles"))) : null),
       unknown ? h("div", { class: "between small muted", style: "margin-bottom:10px" }, h("span", null, `${plural(unknown, "autre offre répond", "autres offres répondent")} à vos autres critères, mais leur texte n'est pas lu : vos mots-clés n'ont pas pu y être cherchés.`),
         h("button", { class: "btn small", onclick: () => { filter.blind = !filter.blind; keepBoxes(); const box = boxes.find(b => b.dataset.box === "blind").querySelector("input"); box.checked = filter.blind; apply(); } }, filter.blind ? "Les retirer" : "Les afficher")) : "",
       unread ? h("div", { class: "between small muted", style: "margin-bottom:10px" }, h("span", null, `${plural(unread, "autre offre", "autres offres")} sans le texte de l'annonce : seuls le titre, l'entreprise et le lieu ont été cherchés.`),

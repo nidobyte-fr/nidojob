@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Marquer comme vues : au choix, les nouvelles offres affichées ou toutes celles de la liste
+  filtrée. Le nombre est indiqué sur chaque bouton, et le choix peut être annulé juste après.
+
 ## 0.4.0
 
 - **Extension Chrome**, à télécharger dans l'onglet Entreprises : un clic envoie à NidoJob la page
