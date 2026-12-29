@@ -9,6 +9,6 @@ services:
       NIDOJOB_PASSWORD: ${NIDOJOB_PASSWORD:?définissez NIDOJOB_PASSWORD dans un fichier .env}
       TZ: Europe/Paris
     ports:
-      - "8099:8099"
+      - "8101:8099"
     volumes:
       - ./data:/data

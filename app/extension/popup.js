@@ -1,10 +1,11 @@
 "use strict";
+document.documentElement.lang = ENGLISH ? "en" : "fr";
 /* Le texte venu des pages est toujours inséré comme du texte, jamais comme du HTML. */
 const view = document.getElementById("view");
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) k.startsWith("on") ? e.addEventListener(k.slice(2), v) : k in e && k !== "list" ? e[k] = v : e.setAttribute(k, v);
-  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== ""));
+  for (const [k, v] of Object.entries(props || {})) if (k !== "raw") k.startsWith("on") ? e.addEventListener(k.slice(2), v) : k in e && k !== "list" ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== "").map(x => props && props.raw ? x : T(x)));
   return e;
 }
 const show = (...kids) => view.replaceChildren(...kids.flat().filter(Boolean));
@@ -16,20 +17,22 @@ let tab;
 async function send(name) {
   wait("Envoi à NidoJob");
   const r = await ask({ do: "send", tabId: tab.id, name });
-  if (!r || r.error) { show(el("p", { className: "err" }, (r && r.error) || "L'envoi n'a pas abouti."), el("button", { onclick: () => send(name) }, "Réessayer")); return; }
+  if (!r || r.error) { show(el("p", { className: "err" }, (r && r.error) || "L'envoi n'a pas abouti."), el("button", { onclick: () => send(name) }, "Réessayer"), example("Montrer une offre sur la page")); return; }
   const update = r.extension && newer(r.extension, chrome.runtime.getManifest().version) ? el("p", { className: "muted" }, `Une nouvelle version de l'extension (${r.extension}) est à télécharger dans NidoJob.`) : null;
   if (r.kind === "new") {
     const input = el("input", { id: "name", value: r.company || "", maxLength: 80, onkeydown: e => { if (e.key === "Enter" && input.value.trim()) send(input.value.trim()); } });
-    show(el("h1", {}, plural(r.total, "offre trouvée", "offres trouvées")), el("ul", {}, r.sample.map(t => el("li", {}, t))),
+    show(el("h1", {}, plural(r.total, "offre trouvée", "offres trouvées")), el("ul", {}, r.sample.map(t => el("li", { raw: true }, t))),
       el("p", { className: "muted" }, "Première page de ce site : vérifiez que ce sont bien des offres."), el("label", { htmlFor: "name" }, "Nom de l'entreprise ou du site"), input,
-      el("button", { onclick: () => { if (input.value.trim()) send(input.value.trim()); else input.focus(); } }, "Ajouter à NidoJob"));
+      el("button", { onclick: () => { if (input.value.trim()) send(input.value.trim()); else input.focus(); } }, "Ajouter à NidoJob"), example("Ce ne sont pas les offres ? Montrez-en une"));
     input.select(); return;
   }
-  if (r.kind === "offer") { show(el("h1", {}, r.added ? "Annonce ajoutée" : "Texte de l'annonce enregistré"), el("p", {}, r.title), update); return; }
+  if (r.kind === "offer") { show(el("h1", {}, r.added ? "Annonce ajoutée" : "Texte de l'annonce enregistré"), el("p", { raw: true }, r.title), update); return; }
   show(el("h1", {}, r.added ? plural(r.added, "nouvelle offre ajoutée", "nouvelles offres ajoutées") : "Aucune nouvelle offre"),
     el("p", {}, `${plural(r.read, "offre lue", "offres lues")} sur cette page` + (r.kept ? `, ${plural(r.kept, "retenue", "retenues")} par vos filtres.` : ".")),
-    el("p", { className: "muted" }, "Page suivante : affichez-la, puis recommencez."), update);
+    el("p", { className: "muted" }, "Page suivante : affichez-la, puis recommencez."), example("Il manque des offres ? Montrez-en une"), update);
 }
+/* Le menu se ferme : la suite se passe dans la page, où l'utilisateur clique sur le titre d'une offre. */
+const example = text => el("button", { className: "plain", onclick: async () => { const r = await ask({ do: "pick", tabId: tab.id }); if (r && r.ok) close(); else show(el("p", { className: "err" }, (r && r.error) || "Chrome ne permet pas de lire cette page.")); } }, text);
 const newer = (a, b) => { const [x, y] = [a, b].map(v => v.split(".").map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
 function link() {

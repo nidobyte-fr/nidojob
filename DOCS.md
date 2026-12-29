@@ -51,6 +51,10 @@ l'installer. Elle fonctionne sur un ordinateur, pas sur Chrome pour Android.
   tourne pas les pages : affichez la suivante, puis recommencez.
 - Elle remet la page à votre onglet NidoJob, qui l'enregistre avec votre session. S'il est fermé,
   elle l'ouvre à côté. NidoJob n'ouvre aucun accès supplémentaire.
+- Si elle ne reconnaît pas les offres, choisissez **Montrer une offre sur la page**, puis cliquez
+  sur le titre d'une offre. Les autres sont encadrées en vert : vérifiez, puis envoyez. NidoJob
+  retient cet exemple pour le site, le bouton **Envoyer** suffit ensuite. Si le site change de
+  présentation, montrez un nouvel exemple. Chaque offre doit avoir un lien vers sa page.
 - Elle ne copie ni les champs de formulaire, ni les images, ni les scripts.
 - Chrome lui donne accès à une seule adresse, celle de votre NidoJob, que vous autorisez.
 
@@ -162,6 +166,12 @@ Dans **Réglages** : Home Assistant (service `notify` au choix, ou notification 
 l'interface), ntfy, ou webhook (JSON `title`, `message`, `url`). Elles ne concernent que la
 collecte automatique.
 
+## Accès direct dans Home Assistant
+
+La page s'ouvre depuis le panneau latéral, sans réglage. Pour l'ouvrir aussi par une adresse à
+part, donnez un port à `8099/tcp` dans la partie **Réseau** de l'add-on et définissez l'option
+`admin_password`. Sans mot de passe, cet accès est refusé. Dix essais ratés le bloquent cinq minutes.
+
 ## Installer sans Home Assistant
 
 ```sh
@@ -169,7 +179,7 @@ echo "NIDOJOB_PASSWORD=un-mot-de-passe-long" > .env
 docker compose up -d --build
 ```
 
-La page est sur `http://<adresse>:8099`. Pour un accès depuis Internet, placez-la
+La page est sur `http://<adresse>:8101`. Pour un accès depuis Internet, placez-la
 derrière un reverse proxy en HTTPS.
 
 ## Données

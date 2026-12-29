@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- Docker : le port par défaut passe de 8099 à **8101**. Pour garder l'ancien, remettez
+  `"8099:8099"` dans votre `docker-compose.yml`.
+- **Montrer un exemple** : quand l'extension Chrome ne reconnaît pas les offres d'une page, cliquez
+  sur le titre de l'une d'elles. NidoJob encadre les autres, vous vérifiez, et l'exemple est retenu
+  pour ce site. Demande la version 1.1.0 de l'extension, à télécharger dans l'onglet Entreprises.
+- **Français et anglais** : bouton de langue en haut de la page. L'extension suit la langue de Chrome.
+- **Accès direct facultatif** dans Home Assistant : ouvrez le port dans la partie Réseau de
+  l'add-on et définissez l'option `admin_password`. Sans mot de passe, il reste refusé.
+- Lien vers le code source en haut de la page.
+
 ## 0.4.1
 
 - Marquer comme vues : au choix, les nouvelles offres affichées ou toutes celles de la liste

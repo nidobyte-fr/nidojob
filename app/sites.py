@@ -139,22 +139,37 @@ def from_paste(html: str, url: str) -> dict:
             "total": len(offers), "company": (host[-2] if len(host) >= 2 else host[0]).replace("-", " ").title(), "complete": False, "warning": None}
 
 
-def from_browser(html: str, url: str) -> dict:
-    """Page affichée dans le navigateur de l'utilisateur : {"offers", "single", "company"}."""
+def from_browser(html: str, url: str, rule: dict | None = None, kept: list[dict] = ()) -> dict:
+    """Page affichée dans le navigateur de l'utilisateur : {"offers", "single", "company"}.
+
+    rule : exemple que l'utilisateur vient de montrer. kept : exemples déjà retenus pour ce site."""
     refuse_challenge(html, url)
     soup = generic.soup_of(html)
+    if rule:
+        offers = generic.offers_like(soup, url, rule)
+        if not offers:
+            raise FetchError("Ces éléments ne mènent pas à une page d'annonce : NidoJob ne peut pas les enregistrer. Ouvrez une annonce, puis envoyez-la.")
+        return {"single": False, "company": None, "offers": offers}
     # Une seule annonce décrite par la page : c'est sa fiche. Plusieurs, ou aucune : une liste.
     if len(generic.job_postings(soup)) == 1 or generic.has_microdata(soup):
         detail = generic.read_detail(html, url)
         if detail.get("title") and detail.get("description"):
             address = generic.canonical(url)
             return {"single": True, "company": detail.get("company"), "offers": [{**detail, "id": address, "url": address}]}
-    offers, _ = generic.offers_in(html, url, soup)
-    data = generic.offers_in_json(soup, url)
-    offers = data if len(data) > len(offers) else offers
+    # Plusieurs exemples : une page peut présenter ses offres de deux façons.
+    shown = {o["url"]: o for r in kept for o in generic.offers_like(soup, url, r)}
+    if shown:
+        return {"single": False, "company": None, "offers": list(shown.values())}
+    offers = _guess(html, url, soup)
     if not offers:
         raise FetchError("Aucune offre reconnue sur cette page. Affichez la liste des offres, ou une annonce dans son propre onglet.")
     return {"single": False, "company": None, "offers": offers}
+
+
+def _guess(html: str, url: str, soup) -> list[dict]:
+    offers, _ = generic.offers_in(html, url, soup)
+    data = generic.offers_in_json(soup, url)
+    return data if len(data) > len(offers) else offers
 
 
 def _company(page: Page) -> str | None:

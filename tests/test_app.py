@@ -50,12 +50,26 @@ def test_acces():
     main._failures.clear()
 
 
-def test_addon_n_accepte_que_ingress(monkeypatch):
+def test_addon_ingress_ou_mot_de_passe(monkeypatch):
     monkeypatch.setattr(main, "ADDON", True)
     with TestClient(main.app, client=("172.30.32.2", 1)) as c:
         assert c.get("/api/state").status_code == 200
     with TestClient(main.app, client=("192.168.1.50", 1)) as c:
-        assert c.get("/api/state").status_code == 403 and c.get("/").status_code == 403
+        assert c.get("/api/state").status_code == 401 and c.get("/").headers["x-frame-options"] == "DENY"
+        assert c.post("/api/login", json={"password": "motdepasse-test"}, headers=HEAD).status_code == 200
+        assert c.get("/api/state").status_code == 200
+    # Port ouvert sans mot de passe : refusé, avec la marche à suivre. Ingress continue de fonctionner.
+    monkeypatch.setattr(main, "PASSWORD", "")
+    with TestClient(main.app, client=("192.168.1.50", 1)) as c:
+        refused = c.post("/api/login", json={"password": ""}, headers=HEAD)
+        assert refused.status_code == 403 and "admin_password" in refused.json()["detail"] and c.get("/api/state").status_code == 401
+    with TestClient(main.app, client=("172.30.32.2", 1)) as c:
+        assert c.get("/api/state").status_code == 200 and "x-frame-options" not in c.get("/").headers
+
+
+def test_docker_ne_croit_pas_l_adresse_ingress():
+    with TestClient(main.app, client=("172.30.32.2", 1)) as c:
+        assert c.get("/api/state").status_code == 401
 
 
 def test_parcours_complet(client, web):
@@ -549,5 +563,33 @@ def test_extension_a_telecharger(client):
     assert manifest["version"] == client.get("/api/state").json()["extension"] and manifest["version"] in answer.headers["content-disposition"]
     # Aucun accès permanent aux sites : seulement l'onglet cliqué, et l'adresse que l'utilisateur autorise.
     assert "host_permissions" not in manifest and "content_scripts" not in manifest and manifest["permissions"] == ["activeTab", "scripting", "storage"]
-    for name in ("background.js", "popup.html", "popup.js", "icon.png"):
+    for name in ("background.js", "words.js", "popup.html", "popup.js", "icon.png"):
         assert f"nidojob-extension/{name}" in archive.namelist()
+
+
+CARTES = "<html><body><nav><ul><li><a href='/groupe'>Le groupe</a></li></ul></nav><div class='liste'>" + "".join(
+    f"<div class='bloc {'neuf' if i == 'a' else ''}'><h3>{t}</h3><p>Caen (14)</p><a href='/aide'>Aide</a><a href='/p/{i}'>Voir</a></div>" for i, t in zip("abc", ("Soudeur", "Cariste", "Acheteur"), strict=True)) + "</div></body></html>"
+EXEMPLE = {"item": "div.liste > div.bloc", "title": "h3"}
+
+
+def test_exemple_montre(client):
+    url = "https://petit.exemple.fr/postes"
+    assert send(client, url, CARTES).status_code == 400
+    assert send(client, url, CARTES, rule=EXEMPLE).json()["sample"] == ["Soudeur", "Cariste", "Acheteur"]
+    done = send(client, url, CARTES, rule=EXEMPLE, name="Petit").json()
+    assert (done["kind"], done["read"], done["added"]) == ("list", 3, 3)
+    offers = client.get("/api/offers?everything=1").json()
+    # Le lien d'aide, commun à tous les blocs, n'est pas pris pour une offre.
+    assert {(o["title"], o["url"], o["location"]) for o in offers} >= {("Cariste", "https://petit.exemple.fr/p/b", "Caen (14)")}
+    # L'exemple est retenu : la page suivante se lit sans le montrer de nouveau.
+    after = send(client, url + "?page=2", CARTES.replace("/p/a", "/p/d")).json()
+    assert (after["kind"], after["read"], after["added"]) == ("list", 3, 1)
+    assert "votre exemple" in client.get("/api/state").json()["sites"][0]["method"]
+
+
+def test_exemple_refuse(client):
+    url = "https://petit.exemple.fr/postes"
+    for rule in ({"item": "div.liste > div.bloc", "title": "h4"}, {"item": "div[[", "title": ""}, {"item": "nav:inconnu(2)", "title": ""}):
+        assert send(client, url, CARTES, rule=rule).status_code == 400
+    assert send(client, url, "<div class=bloc><h3>Soudeur</h3></div><div class=bloc><h3>Cariste</h3></div>", rule={"item": "div.bloc", "title": "h3"}).status_code == 400
+    assert send(client, url, CARTES, rule={"item": "x" * 700, "title": ""}).status_code == 422

@@ -157,11 +157,11 @@ class Engine:
             self.store.save_detail(offer["id"], sites.enrich(client, {**offer, **offer["raw"]}))
         self.store.rematch([offer["id"]], quiet=True)
 
-    def capture(self, url: str, html: str, name: str | None) -> dict:
+    def capture(self, url: str, html: str, name: str | None, rule: dict | None = None) -> dict:
         """Page envoyée par l'extension du navigateur : liste d'offres, ou fiche d'une annonce."""
         address, host = generic.canonical(url), urlsplit(url).hostname or ""
         known = [o for o in self.store.offers("instr(url, ?) > 0", (host,)) if generic.canonical(o["url"]) == address]
-        if known:
+        if known and not rule:
             sites.refuse_challenge(html, url)
             detail = generic.read_detail(html, url)
             if len(detail["description"] or "") < 40:
@@ -171,9 +171,10 @@ class Engine:
             self.store.rematch([o["id"] for o in known], quiet=True)
             self.revision += 1
             return {"kind": "offer", "title": known[0]["title"], "added": 0}
-        found = sites.from_browser(html, url)
-        offers = found["offers"]
         site = next((s for s in self.store.sites() if s["kind"] == "import" and urlsplit(s["url"]).hostname == host), None)
+        kept = site["config"].get("rules", []) if site else []
+        found = sites.from_browser(html, url, rule, kept)
+        offers = found["offers"]
         if not site:
             if not (name or "").strip():
                 parts = host.split(".")
@@ -181,6 +182,9 @@ class Engine:
                 return {"kind": "new", "company": guess, "total": len(offers), "sample": [o["title"] for o in offers[:4]]}
             root = f"{urlsplit(url).scheme}://{urlsplit(url).netloc}"
             site = self.store.site(self.store.add_site(name.strip(), root, "import", "Pages envoyées depuis votre navigateur", {"list_url": url}))
+        if rule:
+            self.store.update_site(site["id"], method="Pages envoyées depuis votre navigateur, offres repérées avec votre exemple",
+                                   config={**site["config"], "rules": [rule, *(r for r in kept if r != rule)][:5]})
         newest = self.store.newest()
         self.add_offers(site["id"], offers)
         self.revision += 1

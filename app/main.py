@@ -33,7 +33,6 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 DATA = Path(os.environ.get("NIDOJOB_DATA", "/data"))
 WEB = Path(__file__).parent / "web"
-# En add-on, seul le proxy Ingress du Supervisor (déjà authentifié par Home Assistant) est accepté.
 EXTENSION = Path(__file__).parent / "extension"
 EXTENSION_VERSION = json.loads((EXTENSION / "manifest.json").read_text())["version"]
 INGRESS_PEER = "172.30.32.2"
@@ -55,6 +54,7 @@ async def lifespan(_app):
     engine = Engine(store)
     if os.environ.get("NIDOJOB_NO_WORKER") != "1":
         engine.start()
+    logging.info("NidoJob %s démarré", VERSION)
     if not ADDON and not PASSWORD:
         logging.warning("NIDOJOB_PASSWORD n'est pas défini : l'accès est refusé. Définissez un mot de passe et redémarrez.")
     yield
@@ -68,18 +68,23 @@ def _cookie() -> str:
     return hmac.new(bytes.fromhex(store.get("cookie_key")), hashlib.sha256(PASSWORD.encode()).digest(), hashlib.sha256).hexdigest()
 
 
+def _ingress(request: Request) -> bool:
+    """Requête du proxy Ingress, que Home Assistant a déjà authentifiée. En Docker, cette adresse ne prouve rien."""
+    return ADDON and bool(request.client) and request.client.host == INGRESS_PEER
+
+
 def _allowed(request: Request) -> bool:
-    if ADDON:
-        return bool(request.client) and request.client.host == INGRESS_PEER
+    if _ingress(request):
+        return True
     return bool(PASSWORD) and hmac.compare_digest(request.cookies.get("nidojob", ""), _cookie())
 
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
-    public = not ADDON and path in ("/", "/api/login", "/api/health")
+    public = path in ("/", "/en.js", "/api/login", "/api/health")
     if not public and not _allowed(request):
-        return JSONResponse({"detail": "Connexion nécessaire"}, 403 if ADDON else 401)
+        return JSONResponse({"detail": "Connexion nécessaire"}, 401)
     # Un formulaire d'un autre site ne peut pas ajouter cet en-tête.
     if request.method != "GET" and request.headers.get("x-nidojob") != "1":
         return JSONResponse({"detail": "Requête refusée"}, 403)
@@ -87,7 +92,7 @@ async def guard(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
-    if not ADDON:
+    if not _ingress(request):
         response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
                                                    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'")
@@ -104,6 +109,11 @@ def index():
     return FileResponse(WEB / "index.html", media_type="text/html")
 
 
+@app.get("/en.js")
+def english():
+    return FileResponse(WEB / "en.js", media_type="text/javascript")
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "version": VERSION}
@@ -115,12 +125,14 @@ class Login(BaseModel):
 
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response):
-    if ADDON:
+    if _ingress(request):
         return {"ok": True}
     _failures[:] = [t for t in _failures if time.time() - t < 300]
     if len(_failures) >= 10:
         raise HTTPException(429, "Trop d'essais, réessayez dans quelques minutes")
     if not PASSWORD:
+        if ADDON:
+            raise HTTPException(403, "Accès direct fermé : définissez l'option admin_password de l'add-on, ou ouvrez la page depuis Home Assistant")
         raise HTTPException(403, "Aucun mot de passe défini sur le serveur (NIDOJOB_PASSWORD)")
     if not hmac.compare_digest(body.password.encode(), PASSWORD.encode()):
         _failures.append(time.time())
@@ -187,10 +199,17 @@ class Paste(BaseModel):
     html: str = Field(min_length=1, max_length=8_000_000)
 
 
+class Rule(BaseModel):
+    """Exemple d'offre montré par l'utilisateur, en sélecteurs CSS."""
+    item: str = Field(min_length=1, max_length=600)
+    title: str = Field(max_length=600)
+
+
 class Capture(BaseModel):
     url: str = Field(pattern=r"^https?://", max_length=2000)
     html: str = Field(min_length=1, max_length=8_000_000)
     name: str | None = Field(None, max_length=80)
+    rule: Rule | None = None
 
 
 class Collect(BaseModel):
@@ -409,7 +428,7 @@ def site_create(body: NewSite):
 @app.post("/api/capture")
 def capture(body: Capture):
     """Page affichée dans le navigateur de l'utilisateur et envoyée par l'extension."""
-    return {**engine.capture(body.url, body.html, body.name), "extension": EXTENSION_VERSION}
+    return {**engine.capture(body.url, body.html, body.name, body.rule.model_dump() if body.rule else None), "extension": EXTENSION_VERSION}
 
 
 @app.get("/api/extension.zip")

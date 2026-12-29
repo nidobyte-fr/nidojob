@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NidoJob",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Envoie à votre NidoJob la page d'offres d'emploi que vous regardez.",
   "minimum_chrome_version": "110",
   "icons": { "128": "icon.png" },

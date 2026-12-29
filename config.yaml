@@ -1,5 +1,5 @@
 name: "NidoJob"
-version: "0.4.1"
+version: "0.5.0"
 slug: "nidojob"
 image: "ghcr.io/nidobyte-fr/nidojob"
 stage: experimental
@@ -13,12 +13,16 @@ arch:
 startup: application
 boot: auto
 
-# Page dans le panneau latéral, par Ingress uniquement : aucun port publié,
-# l'accès est protégé par la connexion à Home Assistant.
+# Page dans le panneau latéral, par Ingress. Accès direct facultatif : port fermé par
+# défaut, protégé par admin_password.
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:briefcase-search-outline
 panel_title: "NidoJob"
+ports:
+  8099/tcp: null
+ports_description:
+  8099/tcp: "Page web en accès direct (demande admin_password)"
 
 # Envoi des notifications par les services notify de Home Assistant.
 homeassistant_api: true
@@ -26,4 +30,5 @@ homeassistant_api: true
 options:
   log_level: "info"
 schema:
+  admin_password: "password?"
   log_level: "list(debug|info|warning|error)"

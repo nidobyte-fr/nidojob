@@ -13,6 +13,7 @@ from collections import OrderedDict
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, Tag
+from soupsieve import SelectorSyntaxError
 
 from . import ats, geo
 from .net import Client, FetchError
@@ -236,6 +237,35 @@ def offers_in(html: str, url: str, soup: BeautifulSoup | None = None) -> tuple[l
     shape, rows = best
     return [{"id": target, "url": target, "title": title, "excerpt": _summary(card), "company": _employer(card) if urlsplit(url).hostname in BOARDS else None, **_details(card, title)}
             for target, card, title in rows if len(title) >= 3], shape
+
+
+def offers_like(soup: BeautifulSoup, url: str, rule: dict) -> list[dict]:
+    """Offres repérées avec l'exemple montré par l'utilisateur : {"item": bloc d'une offre, "title": son titre}."""
+    try:
+        cards = soup.select(rule["item"])
+        found = [(card, card if not rule["title"] else card.select_one(rule["title"])) for card in cards]
+    except (SelectorSyntaxError, NotImplementedError, ValueError):
+        return []
+    rows = []
+    for card, head in found:
+        if head is None:
+            continue
+        around = head if head.name == "a" else head.find_parent("a")
+        links = [around] if around is not None else [head.find("a", href=True), *card.find_all("a", href=True)]
+        rows.append((card, head, [canonical(urljoin(url, a["href"])) for a in links if a is not None and re.match(r"https?:|/|[\w?.]", a.get("href") or "") and not re.match(r"(mailto|tel|javascript|data):", a["href"])]))
+    # Un lien présent dans plusieurs blocs (aide, connexion) ne mène pas à une offre.
+    seen: dict[str, int] = {}
+    for _, _, links in rows:
+        for link in set(links):
+            seen[link] = seen.get(link, 0) + 1
+    out: dict[str, dict] = {}
+    for card, head, links in rows:
+        target = next((x for x in links if seen[x] == 1), links[0] if links else None)
+        title = clean_title(head.get_text(" ", strip=True))[:200]
+        if target and target != canonical(url) and len(title) >= 3 and target not in out:
+            out[target] = {"id": target, "url": target, "title": title, "excerpt": _summary(card),
+                           "company": _employer(card) if urlsplit(url).hostname in BOARDS else None, **_details(card, title)}
+    return list(out.values())
 
 
 # --- Données structurées ---------------------------------------------------
