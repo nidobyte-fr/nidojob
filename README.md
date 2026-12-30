@@ -11,5 +11,12 @@ tout, sur une copie locale des annonces, collectée quand vous le demandez.
 - **Filtres** : titre, mots-clés, exclusions, lieu et rayon, contrat, télétravail
 - Chacun l'héberge chez soi : aucun compte, aucun serveur central
 
+**Version bêta** : l'app fonctionne, mais peut encore changer.
+
+**Avant d'activer un connecteur** : Indeed, HelloWork et LinkedIn sont lus de façon
+non officielle, ce qui peut s'interrompre à tout moment. LinkedIn interdit la lecture
+automatique dans ses conditions d'utilisation et peut bloquer votre adresse IP. Tous
+sont désactivés au départ. NidoJob est prévu pour un usage personnel et modéré.
+
 Architectures : `amd64`, `aarch64`. Fonctionne aussi en Docker sans Home
 Assistant. Voir [DOCS.md](DOCS.md).

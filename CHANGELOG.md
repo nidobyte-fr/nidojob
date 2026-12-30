@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6
+
+- NidoJob passe en **bêta** sur la branche publique du dépôt.
+- Les liens vers le code source et la licence mènent à cette branche.
+
 ## 0.5.5
 
 - Bouton **(i) À propos** en haut de la page : version, auteur, licence, code source, bibliothèques
