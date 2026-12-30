@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5
+
+- Bouton **(i) À propos** en haut de la page : version, auteur, licence, code source, bibliothèques
+  utilisées et origine des données. Le copyright et la licence sont rappelés en bas de page.
+- Sur téléphone, les boutons du haut sont resserrés pour tenir sur une ligne.
+
 ## 0.5.4
 
 - NidoJob s'installe comme une application depuis son adresse directe en HTTPS : plein écran, sans la

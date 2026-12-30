@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -675,3 +676,12 @@ def test_vider_une_source(client):
     assert {s["name"]: s["offers"] for s in state["sites"]} == {"Exemple SA": 0, "Autre": 3}
     assert send(client, "https://emploi.exemple.fr/offres", LISTE).json()["added"] == 3
     assert client.post("/api/empty", json={"source": "tout"}).status_code == 422
+
+
+def test_a_propos_cite_chaque_bibliotheque():
+    """§10 du cahier des charges : la page nomme les bibliothèques installées."""
+    from pathlib import Path
+    root = Path(main.__file__).parent.parent
+    listed = re.sub(r"[^a-z0-9]", "", re.search(r"const LIBRARIES = .*", (root / "app/web/index.html").read_text(encoding="utf-8"))[0].lower())
+    names = [re.split(r"[=\[]", line)[0].strip() for line in (root / "requirements.txt").read_text().splitlines() if line.strip() and not line.startswith("#")]
+    assert names and all(re.sub(r"python-|4$", "", n) in listed for n in names), names
