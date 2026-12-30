@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.6.0
+## 0.5.3
 
+- Remplace la 0.6.0, publiée quelques heures plus tôt avec un numéro trop élevé. Le contenu est le même.
 - Bouton **Vider** pour chaque entreprise et chaque connecteur : retire ses annonces de la base
   locale sans supprimer la source. Les offres suivies et masquées sont gardées, sauf si vous cochez
   leur case.
