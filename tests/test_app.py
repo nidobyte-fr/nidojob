@@ -596,10 +596,16 @@ def test_exemple_refuse(client):
     assert send(client, url, CARTES, rule={"item": "x" * 700, "title": ""}).status_code == 422
 
 
-def test_favicon_sans_connexion():
+def test_installable_sans_connexion():
+    """Le navigateur demande le manifeste et les icônes avant toute connexion."""
     with TestClient(main.app) as c:
-        icon = c.get("/icon.png")
-        assert icon.status_code == 200 and icon.headers["content-type"] == "image/png" and 'rel="icon"' in c.get("/").text
+        page = c.get("/")
+        assert 'rel="manifest"' in page.text and "manifest-src 'self'" in page.headers["content-security-policy"]
+        manifest = c.get("/manifest.webmanifest")
+        assert manifest.headers["content-type"].startswith("application/manifest+json") and manifest.json()["display"] == "standalone"
+        for icon in [*(i["src"] for i in manifest.json()["icons"]), "icon.svg", "icon-180.png"]:
+            assert c.get("/" + icon).status_code == 200, icon
+        assert c.get("/api/state").status_code == 401 and c.get("/index.html").status_code == 401
 
 
 def test_exemple_application_a_page_unique(client):

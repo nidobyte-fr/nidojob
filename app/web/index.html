@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NidoJob</title>
-<link rel="icon" type="image/png" href="icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#f3f5f4">
 <style>
 :root {
   --bg:#f3f5f4; --card:#fff; --text:#17211d; --muted:#5d6b65; --line:#dde4e0; --accent:#0c6b52; --on-accent:#fff; --soft:#e4f1ec;
@@ -241,6 +244,8 @@ function theme(choice) {
   $("theme").title = T(label); $("theme").setAttribute("aria-label", T(label));
   const icon = dark() ? svg("M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8") : svg("M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z");
   $("theme").replaceChildren(icon);
+  // Barre du téléphone à la couleur de la page.
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
 }
 try { const kept = localStorage.getItem("nidojob.theme"); if (kept === "dark" || kept === "light") document.documentElement.dataset.theme = kept; } catch { /* stockage indisponible */ }
 function language(choice) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+
+- NidoJob s'installe comme une application depuis son adresse directe en HTTPS : plein écran, sans la
+  barre du navigateur, avec sa propre icône. Un raccourci déjà créé est à supprimer, puis à refaire.
+
 ## 0.5.3
 
 - Remplace la 0.6.0, publiée quelques heures plus tôt avec un numéro trop élevé. Le contenu est le même.

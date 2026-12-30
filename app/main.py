@@ -42,6 +42,7 @@ PASSWORD = os.environ.get("NIDOJOB_PASSWORD", "")
 store: Store
 engine: Engine
 _failures: list[float] = []
+ASSETS = {"/manifest.webmanifest": "application/manifest+json", "/icon.svg": "image/svg+xml", **{f"/{p.name}": "image/png" for p in WEB.glob("icon-*.png")}}
 
 
 @asynccontextmanager
@@ -82,7 +83,7 @@ def _allowed(request: Request) -> bool:
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
-    public = path in ("/", "/en.js", "/icon.png", "/api/login", "/api/health")
+    public = path in ("/", "/en.js", *ASSETS, "/api/login", "/api/health")
     if not public and not _allowed(request):
         return JSONResponse({"detail": "Connexion nécessaire"}, 401)
     # Un formulaire d'un autre site ne peut pas ajouter cet en-tête.
@@ -95,7 +96,7 @@ async def guard(request: Request, call_next):
     if not _ingress(request):
         response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
-                                                   "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'")
+                                                   "connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'")
     return response
 
 
@@ -114,9 +115,13 @@ def english():
     return FileResponse(WEB / "en.js", media_type="text/javascript")
 
 
-@app.get("/icon.png")
-def icon():
-    return FileResponse(EXTENSION / "icon.png", media_type="image/png")
+@app.get("/{name}", include_in_schema=False)
+def asset(name: str):
+    """Icônes et manifeste, qui permettent d'installer NidoJob sur un téléphone."""
+    kind = ASSETS.get("/" + name)
+    if not kind:
+        raise HTTPException(404, "Page introuvable")
+    return FileResponse(WEB / name, media_type=kind)
 
 
 @app.get("/api/health")

@@ -185,6 +185,12 @@ La page s'ouvre depuis le panneau latéral, sans réglage. Pour l'ouvrir aussi p
 part, donnez un port à `8099/tcp` dans la partie **Réseau** de l'add-on et définissez l'option
 `admin_password`. Sans mot de passe, cet accès est refusé. Dix essais ratés le bloquent cinq minutes.
 
+## Installer sur un téléphone
+
+Avec un accès direct en HTTPS, ouvrez NidoJob dans Chrome, puis menu à trois points et
+**Installer l'application** (ou **Ajouter à l'écran d'accueil**). Il s'ouvre alors en plein écran.
+NidoJob a besoin de joindre votre serveur : il ne fonctionne pas hors connexion.
+
 ## Installer sans Home Assistant
 
 ```sh

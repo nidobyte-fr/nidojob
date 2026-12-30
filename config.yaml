@@ -1,5 +1,5 @@
 name: "NidoJob"
-version: "0.5.3"
+version: "0.5.4"
 slug: "nidojob"
 image: "ghcr.io/nidobyte-fr/nidojob"
 stage: experimental
