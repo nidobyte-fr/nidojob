@@ -571,15 +571,44 @@ def has_microdata(soup: BeautifulSoup) -> bool:
     return len(soup.find_all(attrs={"itemtype": re.compile(r"schema\.org/JobPosting", re.I)})) == 1
 
 
-def read_detail(html: str, url: str) -> dict:
-    """Description et informations d'une page d'offre."""
+_START = "[[debut-annonce]]"
+
+
+def _title_in(soup: BeautifulSoup, title: str) -> Tag | None:
+    """Élément qui affiche le titre de l'offre : un intertitre de préférence, sinon le plus petit bloc au même texte."""
+    name = norm(clean_title(title))
+    if not name:
+        return None
+    heads = [h for h in soup.find_all(["h1", "h2", "h3", "h4"]) if name in norm(h.get_text(" "))]
+    if heads:
+        return heads[0]
+    same = [t for t in soup.find_all(["div", "p", "span", "strong", "b", "td", "dd"]) if norm(clean_title(t.get_text(" ", strip=True))) == name]
+    return same[-1] if same else None
+
+
+def shows(html: str, title: str) -> bool:
+    """La page parle-t-elle de cette offre ? Le titre peut varier un peu entre la liste et la fiche."""
+    words = {w for w in norm(title).split() if len(w) > 2}
+    page = set(norm(soup_of(html).get_text(" ")).split())
+    return not words or len(words & page) >= 0.6 * len(words)
+
+
+def read_detail(html: str, url: str, title: str | None = None) -> dict:
+    """Description et informations d'une page d'offre. title : titre connu, pour écarter ce qui le précède (menus, compte)."""
     soup = soup_of(html)
+    start = _title_in(soup, title) if title else None
     posts = job_postings(soup)
     post = from_posting(posts[0], url) if posts else {}
     micro = _microdata(soup)
     heading = soup.find("h1")
     for tag in soup.find_all(["script", "style", "nav", "header", "footer", "noscript", "form", "svg"]):
-        tag.decompose()
+        if tag.decomposed:
+            continue
+        # Certains sites mettent toute la page dans un formulaire : seuls les vrais formulaires partent.
+        if tag.name == "form" and (tag.find("h1") or (start is not None and start in tag.descendants) or len(tag.get_text(" ", strip=True)) > 1500):
+            tag.unwrap()
+        else:
+            tag.decompose()
     body = soup.find("main") or soup.find("article") or soup.body or soup
     if body.name == "article" and len(soup.find_all("article")) > 1:
         body = soup.body or soup
@@ -587,6 +616,11 @@ def read_detail(html: str, url: str) -> dict:
     title = clean_title(heading.get_text(" ", strip=True)) if heading else post.get("title") or micro.get("title")
     _only_the_job(body, url)
     text = html_to_text(str(body))
+    if start is not None and not start.decomposed and body in start.parents:
+        start.insert_before("\n" + _START + "\n")
+        after = html_to_text(str(body)).partition(_START)[2].strip()
+        if len(after) >= 80:
+            text = after
     lines = [line for line in text.splitlines() if line]
     fields: dict[str, str] = {}
     for index, line in enumerate(lines[:400]):

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Bouton **Vider** pour chaque entreprise et chaque connecteur : retire ses annonces de la base
+  locale sans supprimer la source. Les offres suivies et masquées sont gardées, sauf si vous cochez
+  leur case.
+- Texte d'une annonce envoyée avec l'extension : le menu du site n'est plus enregistré à la place de
+  l'annonce. Pour corriger une annonce déjà enregistrée, affichez-la et envoyez-la de nouveau.
+- Si le texte de l'annonce n'est pas trouvé sur la page, l'extension le dit au lieu d'enregistrer autre chose.
+- Une offre envoyée sans son texte explique comment l'ajouter.
+
 ## 0.5.1
 
 - L'extension Chrome reprend sa numérotation à 0.2.1, qui suit la 1.1.0. L'ancienne ne signalera pas

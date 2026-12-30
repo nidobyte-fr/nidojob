@@ -122,6 +122,20 @@ class Store:
             db.execute("DELETE FROM offers WHERE source=?", (f"site:{site_id}",))
             db.execute("DELETE FROM sites WHERE id=?", (site_id,))
 
+    def stock(self, source: str) -> dict:
+        """Offres en base pour cette source : suivies, masquées, autres."""
+        rows = self.db.execute("SELECT status, COUNT(*) FROM offers WHERE source=? GROUP BY status", (source,)).fetchall()
+        out = {"tracked": 0, "hidden": 0, "others": 0}
+        for status, count in rows:
+            out["tracked" if status in TRACKED else "hidden" if status == "ecartee" else "others"] += count
+        return out
+
+    def empty(self, source: str, tracked: bool, hidden: bool) -> int:
+        """Retire les offres d'une source, qui reste en place. Les suivies et les masquées seulement sur demande."""
+        gone = ["nouvelle", "vue", *(TRACKED if tracked else ()), *(("ecartee",) if hidden else ())]
+        with self.write() as db:
+            return db.execute(f"DELETE FROM offers WHERE source=? AND status IN ({','.join('?' * len(gone))})", (source, *gone)).rowcount
+
     # --- Recherches ---------------------------------------------------------
     def searches(self) -> list[dict]:
         rows = self.db.execute("""SELECT s.*, COALESCE(SUM(m.doubts NOT LIKE '%mots-clés%' AND o.id IS NOT NULL),0) AS total,

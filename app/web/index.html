@@ -535,6 +535,7 @@ async function openOffer(o) {
       if (r.description) desc.replaceChildren(...readable(r.description, o.title), r.again ? h("button", { class: "btn small", style: "margin-top:12px", onclick: () => read(true) }, "Relire l'annonce sur le site") : "");
       else desc.replaceChildren(r.excerpt ? h("p", null, raw(r.excerpt)) : "", h("p", { class: "muted small" }, 
         r.script ? r.excerpt ? "Extrait donné par la liste d'offres. " : "Lancez une collecte pour obtenir l'extrait de cette annonce. " : null, r.script ? "Ce site n'affiche le texte complet que dans un navigateur : cliquez sur « Voir l'annonce ». L'extension Chrome (onglet Entreprises) peut ensuite l'enregistrer ici."
+        : r.sent ? "Seule la liste a été envoyée à NidoJob, sans le texte des annonces. Ouvrez cette annonce sur le site, attendez que son texte s'affiche, puis cliquez sur l'icône de l'extension Chrome et sur Envoyer."
         : "Cette source ne fournit pas la description. Ouvrez l'annonce sur le site pour la lire."));
     } catch (e) {
       if (again) { desc.replaceChildren(...old); toast("Annonce non relue : " + e.message); }
@@ -723,8 +724,22 @@ VIEWS.sites = () => [h("div", { class: "head" }, h("h2", null, "Pages emploi d'e
     s.offers && S.searches.length ? h("div", { class: "small" }, h("a", { href: "#", onclick: act(async e => { e.preventDefault(); filter.source = "site:" + s.id; const all = !s.kept; if (all !== (filter.search === EVERYTHING) || filter.search) { filter.search = all ? EVERYTHING : ""; offers = await loadOffers(); await find(); } tab = "offres"; frame(); draw(); scrollTo(0, 0); }) },
       s.kept ? `${plural(s.kept, "offre correspond", "offres correspondent")} à vos filtres` : "Aucune ne correspond à vos filtres : voir les annonces"), ` sur ${s.offers} en base`) : ""),
     s.kind === "import" ? h("button", { class: "btn small", onclick: () => pasteDialog(s) }, "Coller une page") : h("button", { class: "btn small", disabled: S.running, onclick: () => collect("site:" + s.id) }, "Collecter"),
-    h("button", { class: "btn small", onclick: () => editSite(s) }, "Modifier"), toggle(s.enabled, "Activer " + s.name, async v => { await api("sites/" + s.id, "PUT", { enabled: v }); await refresh(); draw(); })),
+    s.offers ? emptyBtn("site:" + s.id, s.name) : null, h("button", { class: "btn small", onclick: () => editSite(s) }, "Modifier"), toggle(s.enabled, "Activer " + s.name, async v => { await api("sites/" + s.id, "PUT", { enabled: v }); await refresh(); draw(); })),
     s.message && s.enabled ? h("div", { class: "note" + (s.status === "erreur" ? " err" : "") }, s.message) : ""))];
+/* Vide la base locale pour une source. Les offres suivies et masquées sont gardées, sauf demande. */
+async function emptyDialog(source, name) {
+  const n = await api("stock?source=" + encodeURIComponent(source)), also = { tracked: false, hidden: false };
+  const go = h("button", { class: "btn danger", onclick: act(async () => { const r = await api("empty", "POST", { source, ...also }); dlg.close(); offers = await loadOffers(); await find(); await refresh(); draw(); toast(plural(r.removed, "annonce supprimée", "annonces supprimées")); }) });
+  const count = () => { const total = n.others + (also.tracked ? n.tracked : 0) + (also.hidden ? n.hidden : 0); go.disabled = !total; go.textContent = T("Supprimer " + plural(total, "annonce")); };
+  const box = (key, label, help) => n[key] ? h("div", { style: "margin-top:12px" }, h("label", { class: "check" }, h("input", { type: "checkbox", onchange: e => { also[key] = e.target.checked; count(); } }), label), h("p", { class: "help" }, help)) : null;
+  count();
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Vider les annonces de " + name), closeBtn()),
+    h("p", null, "Les annonces de cette source sont retirées de la base locale. La source reste en place : une nouvelle collecte ou un nouvel envoi les ajoutera de nouveau."),
+    box("tracked", `Supprimer aussi ${plural(n.tracked, "offre suivie", "offres suivies")}`, "Vos étapes, échéances et notes seront perdues."),
+    box("hidden", `Supprimer aussi ${plural(n.hidden, "offre masquée", "offres masquées")}`, "Elles pourront revenir comme nouvelles à la prochaine collecte.")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), go));
+}
+const emptyBtn = (source, name) => h("button", { class: "btn small", disabled: S.running, "aria-label": "Vider les annonces de " + name, onclick: act(() => emptyDialog(source, name)) }, "Vider");
 function editSite(s) {
   const name = h("input", { type: "text", id: "s-name", value: s.name, maxLength: 80 });
   show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Modifier"), closeBtn()), h("label", { class: "f", for: "s-name" }, "Nom de l'entreprise"), name),
@@ -805,8 +820,8 @@ VIEWS.connecteurs = () => [h("div", { class: "head" }, h("h2", null, "Sites d'em
   ...S.networks.map(n => {
     const set = v => api("networks/" + n.key, "PUT", { enabled: v }).then(() => refresh()).then(draw);
     return h("div", { class: "card" }, h("div", { class: "line" }, h("div", { class: "grow" }, h("div", { class: "row" }, h("h3", null, n.name), n.enabled && !sourceState("net:" + n.key) ? stateTag(n) : null), h("div", { class: "muted small" }, n.note),
-      sourceState("net:" + n.key) || (n.last_run ? h("div", { class: "muted small" }, `Collecté ${ago(n.last_run)} : ${plural(n.last_count || 0, "offre lue", "offres lues")}`) : "")),
-      toggle(n.enabled, "Activer " + n.name, async v => { if (v && n.key === "linkedin") { draw(); show(h("div", { class: "dlg" }, h("h2", null, "Activer LinkedIn ?"), h("p", null, n.note)), h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { await set(true); dlg.close(); }) }, "Activer"))); return; } await set(v); })),
+      sourceState("net:" + n.key) || (n.last_run ? h("div", { class: "muted small" }, `Collecté ${ago(n.last_run)} : ${plural(n.last_count || 0, "offre lue", "offres lues")}` + (n.offers ? `, ${n.offers} en base` : "")) : "")),
+      n.offers ? emptyBtn("net:" + n.key, n.name) : null, toggle(n.enabled, "Activer " + n.name, async v => { if (v && n.key === "linkedin") { draw(); show(h("div", { class: "dlg" }, h("h2", null, "Activer LinkedIn ?"), h("p", null, n.note)), h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { await set(true); dlg.close(); }) }, "Activer"))); return; } await set(v); })),
       n.message && n.enabled ? h("div", { class: "note" + (n.status === "erreur" ? " err" : "") }, n.message) : ""); })];
 
 /* --- Réglages --- */

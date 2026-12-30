@@ -40,6 +40,13 @@ un lien et une date pour chacun. Le rapprochement se fait par le lien d'origine 
 site d'emploi le donne, sinon par le titre, l'entreprise, le lieu et le contrat. Seuls les
 sites collectés sont connus.
 
+## Vider les annonces d'une source
+
+Dans **Entreprises** et **Connecteurs**, le bouton **Vider** retire de la base locale les annonces
+de cette source, sans la supprimer. Les offres suivies (avec leurs notes) et masquées sont gardées,
+sauf si vous cochez leur case. Une nouvelle collecte ou un nouvel envoi remettra les annonces
+encore en ligne ; une offre masquée puis supprimée reviendra alors comme nouvelle.
+
 ## Extension Chrome
 
 Pour les sites que NidoJob ne peut pas lire seul. Vous ouvrez la page dans Chrome, un clic

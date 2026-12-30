@@ -525,6 +525,8 @@ def test_extension_annonce(client):
     send(client, "https://emploi.exemple.fr/offres", LISTE, name="Exemple SA")
     url = "https://emploi.exemple.fr/offres/100-poste"
     assert client.get("/api/state").json()["searches"][0]["total"] == 0
+    listed = next(o for o in client.get("/api/offers?everything=1").json() if o["url"] == url)
+    assert client.get(f"/api/offers/{listed['id']}").json()["sent"] is True
     empty = send(client, url, "<html><body><h1>Soudeur</h1></body></html>")
     assert empty.status_code == 400 and "pas encore affiché" in empty.json()["detail"]
     page = "<html><body><h1>Soudeur</h1><p>Vous assemblez des cuves en inox dans notre atelier de Caen, en équipe.</p></body></html>"
@@ -622,3 +624,48 @@ def test_exemple_sans_lien(client):
     assert (done["kind"], done["title"], done["added"]) == ("offer", "Cariste", 0)
     offer = next(o for o in client.get("/api/offers?everything=1").json() if o["title"] == "Cariste")
     assert "chariot" in client.get(f"/api/offers/{offer['id']}").json()["description"]
+
+
+MENU = "<div class='haut'><a href='/a'>Accueil</a><div>Suivez nous</div><div>Ma recherche, mon alerte</div><div>Bonjour</div><div>CAMILLE EXEMPLE</div><div>Mes pièces jointes</div><div>Déconnecter</div></div>"
+TEXTE = "<div><h3>Missions</h3><p>Vous assemblez des cuves en inox dans notre atelier de Caen, en équipe de jour, et contrôlez vos soudures.</p></div><div><h3>Profil</h3><p>CAP soudure et première expérience.</p></div>"
+
+
+@pytest.mark.parametrize("fiche", [
+    f"<html><body>{MENU}<form id='page'><div><h1>Soudeur</h1>{TEXTE}</div></form></body></html>",
+    f"<html><body><form id='page'>{MENU}<div><h2>Soudeur</h2>{TEXTE}</div></form></body></html>",
+    f"<html><body>{MENU}<div class='fil'>Offres</div><div><span>Soudeur</span></div>{TEXTE}</body></html>",
+])
+def test_extension_annonce_sans_les_menus(client, fiche):
+    """Page entière dans un formulaire, ou menus sans balise dédiée : seul le texte de l'annonce est gardé."""
+    send(client, "https://emploi.exemple.fr/offres", LISTE, name="Exemple SA")
+    url = "https://emploi.exemple.fr/offres/100-poste"
+    assert send(client, url, fiche).json()["kind"] == "offer"
+    offer = next(o for o in client.get("/api/offers?everything=1").json() if o["url"] == url)
+    text = client.get(f"/api/offers/{offer['id']}").json()["description"]
+    assert "inox" in text and "CAP soudure" in text and "CAMILLE" not in text and "Mes pièces jointes" not in text and "debut-annonce" not in text
+
+
+def test_extension_page_sans_l_annonce(client):
+    send(client, "https://emploi.exemple.fr/offres", LISTE, name="Exemple SA")
+    answer = send(client, "https://emploi.exemple.fr/offres/100-poste", f"<html><body>{MENU}<p>Ma recherche : 12</p></body></html>")
+    assert answer.status_code == 400 and "pas été trouvé" in answer.json()["detail"]
+
+
+def test_vider_une_source(client):
+    send(client, "https://emploi.exemple.fr/offres", LISTE, name="Exemple SA")
+    send(client, "https://autre.exemple.org/offres", LISTE.replace("emploi.exemple.fr", "autre.exemple.org"), name="Autre")
+    every = lambda: client.get("/api/offers?everything=1").json()  # noqa: E731
+    site = next(s for s in client.get("/api/state").json()["sites"] if s["name"] == "Exemple SA")
+    source = f"site:{site['id']}"
+    mine = {o["title"]: o["id"] for o in every() if o["source"] == source}
+    client.post("/api/offers/status", json={"ids": [mine["Soudeur"]], "status": "postulee"})
+    client.post("/api/offers/status", json={"ids": [mine["Cariste"]], "status": "ecartee"})
+    assert client.get("/api/stock", params={"source": source}).json() == {"tracked": 1, "hidden": 1, "others": 1}
+    assert client.post("/api/empty", json={"source": source}).json() == {"removed": 1}
+    assert client.get("/api/stock", params={"source": source}).json() == {"tracked": 1, "hidden": 1, "others": 0}
+    assert client.post("/api/empty", json={"source": source, "tracked": True, "hidden": True}).json() == {"removed": 2}
+    # La source reste, l'autre n'est pas touchée, et un nouvel envoi remet les offres.
+    state = client.get("/api/state").json()
+    assert {s["name"]: s["offers"] for s in state["sites"]} == {"Exemple SA": 0, "Autre": 3}
+    assert send(client, "https://emploi.exemple.fr/offres", LISTE).json()["added"] == 3
+    assert client.post("/api/empty", json={"source": "tout"}).status_code == 422

@@ -165,7 +165,9 @@ class Engine:
             known = self._without_link(html, host)
         if known and not rule:
             sites.refuse_challenge(html, url)
-            detail = generic.read_detail(html, url)
+            if not known[0]["raw"].get("rough") and not generic.shows(html, known[0]["title"]):
+                raise FetchError("Le texte de cette annonce n'a pas été trouvé sur la page. Attendez la fin du chargement, ou ouvrez l'annonce dans son propre onglet, puis réessayez.")
+            detail = generic.read_detail(html, url, known[0]["title"])
             if len(detail["description"] or "") < 40:
                 raise FetchError("Le texte de l'annonce n'est pas encore affiché. Attendez la fin du chargement, puis réessayez.")
             for offer in known:

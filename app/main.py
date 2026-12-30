@@ -210,6 +210,12 @@ class Rule(BaseModel):
     title: str = Field(max_length=600)
 
 
+class Empty(BaseModel):
+    source: str = Field(pattern=r"^(site:\d+|net:[a-z]+)$")
+    tracked: bool = False
+    hidden: bool = False
+
+
 class Capture(BaseModel):
     url: str = Field(pattern=r"^https?://", max_length=2000)
     html: str = Field(min_length=1, max_length=8_000_000)
@@ -269,7 +275,7 @@ def state():
             "last_run": engine.state["last_run"], "next_run": engine.state["next_run"], "searches": store.searches(),
             "sites": [{**{k: v for k, v in s.items() if k != "config"}, "pages": s["config"].get("pages"), "can_target": bool(s["config"].get("search"))}
                       for s in store.sites()],
-            "networks": [{"key": k, **{x: networks.NETWORKS[k][x] for x in ("name", "note")}, **v}
+            "networks": [{"key": k, **{x: networks.NETWORKS[k][x] for x in ("name", "note")}, **v, "offers": sum(store.stock(f"net:{k}").values())}
                          for k, v in engine.network_config().items()],
             "settings": settings, "contracts": CONTRACTS, "stored": store.db.execute("SELECT COUNT(*) FROM offers WHERE closed=0").fetchone()[0], "notify_error": store.get("notify_error")}
 
@@ -311,7 +317,7 @@ def _detail(offer: dict) -> dict:
     # Leur page ne contient pas le texte : un script du site le charge dans le navigateur. Inutile de la demander.
     script = sites.is_board(offer["url"])
     source = source and not script
-    return {"description": offer["description"], "excerpt": offer["excerpt"], "script": script, "last_seen": offer["last_seen"], "readable": source and not offer["description"], "again": source and bool(offer["description"])}
+    return {"description": offer["description"], "excerpt": offer["excerpt"], "script": script, "sent": kind == "import", "last_seen": offer["last_seen"], "readable": source and not offer["description"], "again": source and bool(offer["description"])}
 
 
 @app.post("/api/offers/{offer_id}/read")
@@ -478,6 +484,21 @@ def site_update(site_id: int, body: SiteChange):
 def site_delete(site_id: int):
     store.delete_site(site_id)
     return {"ok": True}
+
+
+@app.get("/api/stock")
+def stock(source: str):
+    return store.stock(source)
+
+
+@app.post("/api/empty")
+def empty(body: Empty):
+    """Vide la base locale pour une entreprise ou un connecteur, sans le supprimer."""
+    if engine.busy():
+        raise HTTPException(409, "Une collecte est en cours : attendez sa fin ou arrêtez-la")
+    removed = store.empty(body.source, body.tracked, body.hidden)
+    engine.revision += 1
+    return {"removed": removed}
 
 
 # --- Connecteurs, réglages, passages --------------------------------------------
