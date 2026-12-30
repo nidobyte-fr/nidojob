@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NidoJob</title>
+<link rel="icon" type="image/png" href="icon.png">
 <style>
 :root {
   --bg:#f3f5f4; --card:#fff; --text:#17211d; --muted:#5d6b65; --line:#dde4e0; --accent:#0c6b52; --on-accent:#fff; --soft:#e4f1ec;
@@ -31,7 +32,8 @@ h1 { font-size:1.2rem; margin:0; } h2 { font-size:1.15rem; margin:0; } h3 { font
 svg { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .btn.icon { display:inline-flex; align-items:center; justify-content:center; padding:8px 10px; }
 .stage { margin-bottom:22px; } .stage > h2, .stage > summary { font-size:1rem; font-weight:600; margin:0 0 8px; } .stage > summary { cursor:pointer; }
-.track { margin-top:16px; border:1px solid var(--line); border-radius:12px; background:var(--bg); } .track > div { padding:12px 14px; } .track > label { padding:12px 14px; } .track > * + * { border-top:1px solid var(--line); }
+.fold { margin-top:16px; } .fold > summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; cursor:pointer; list-style:none; } .fold > summary::-webkit-details-marker { display:none; } .fold > summary::before { content:""; width:7px; height:7px; margin:0 5px 0 3px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(-45deg); } .fold[open] > summary::before { transform:rotate(45deg); }
+.track { margin-top:6px; border:1px solid var(--line); border-radius:12px; background:var(--bg); } .track > div { padding:12px 14px; } .track > label { padding:12px 14px; } .track > * + * { border-top:1px solid var(--line); }
 .track h3, .fields + h3 { font-size:.95rem; } .between { display:flex; align-items:center; justify-content:space-between; gap:12px; } .between .btn { white-space:nowrap; flex:none; }
 .steps { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .steps button { border:1px solid var(--line); background:var(--card); border-radius:18px; padding:6px 13px; min-height:36px; font-size:.9rem; cursor:pointer; }
 .steps button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
@@ -118,6 +120,8 @@ table { width:100%; border-collapse:collapse; font-size:.92rem; margin-top:8px; 
   .bar { gap:6px; } .words { flex-basis:100%; } .bar select { flex:1 1 40%; min-width:0; width:40%; } #toast { bottom:76px; } .line.wrap { flex-wrap:wrap; } .line.wrap .grow { flex-basis:70%; }
   nav button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 3px 7px; font-size:.68rem; font-weight:500; flex:1 1 auto; } nav svg { display:block; width:21px; height:21px; }
   dialog.sheet { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; } dialog.sheet[open] { display:flex; flex-direction:column; } .sheet .dlg { flex:1; padding:14px 16px; } .sheet .dlg > .head { margin-top:-14px; padding-top:14px; }
+  .sheet .head h2 { font-size:1.05rem; }
+  .fold > summary { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
   .sheet .foot { padding:10px 16px calc(10px + env(safe-area-inset-bottom)); } .foot.even { flex-wrap:nowrap; } .foot.even .btn { flex:1 1 auto; margin:0; text-align:center; padding-left:8px; padding-right:8px; }
 }
 </style>
@@ -488,14 +492,18 @@ function offerCard(o) {
         tracked(o) && o.status !== "suivie" ? h("button", { class: "btn small", onclick: () => openOffer(o) }, "Voir le suivi") : [h("button", { class: "btn small" + (o.status === "suivie" ? " on" : ""), onclick: stop(() => setStatus(o, o.status === "suivie" ? "vue" : "suivie")) }, o.status === "suivie" ? "Suivie" : "Suivre"),
         h("button", { class: "btn small", onclick: stop(() => setStatus(o, o.status === "ecartee" ? "vue" : "ecartee")) }, o.status === "ecartee" ? "Réafficher" : "Masquer")])));
 }
+const phone = () => matchMedia("(max-width:640px)").matches;
+/* Sur téléphone, ces blocs sont repliés : le texte de l'annonce se voit dès l'ouverture. */
+const fold = (title, content, open, changed) => h("details", { class: "fold", open, ontoggle: e => changed && changed(e.target.open) }, h("summary", null, title), content);
 async function openOffer(o) {
   if (o.status === "nouvelle") setStatus(o, "vue", true).catch(() => {});
   const desc = h("div", { class: "desc" }, "Chargement...");
   const where = h("div", { class: "muted" }), tags = h("div", { class: "row", style: "margin-top:8px" }), foot = h("div", { class: "foot even" }), track = h("div");
+  let unfolded = !phone();
   const facts = () => { where.textContent = [o.company, o.location].filter(Boolean).join(" · "); tags.replaceChildren(...offerTags(o, true).filter(Boolean)); };
   const move = (status, leave) => act(async () => { await setStatus(o, status); if (leave) dlg.close(); else actions(); });
   const actions = () => {
-    track.replaceChildren(...(tracked(o) ? [trackBox(o, move)] : []));
+    track.replaceChildren(...(tracked(o) ? [fold([h("b", null, "Suivi"), h("span", { class: "tag ok" }, STEPS[o.status]), o.due ? h("span", { class: "small muted" }, "Échéance", " ", day(o.due)) : null], trackBox(o, move), unfolded, v => { unfolded = v; })] : []));
     foot.replaceChildren(...(tracked(o) ? [h("button", { class: "btn left", onclick: move("vue") }, "Ne plus suivre")]
       : [o.status === "ecartee" ? h("button", { class: "btn left", onclick: move("vue") }, "Réafficher") : h("button", { class: "btn left", onclick: move("ecartee", true) }, "Masquer"), h("button", { class: "btn", onclick: move("suivie") }, "Suivre")]),
       h("a", { class: "btn primary", href: o.url, target: "_blank", rel: "noopener noreferrer" }, "Voir l'annonce"));
@@ -508,9 +516,9 @@ async function openOffer(o) {
     where, tags,
     o.places.length === 1 ? h("p", { class: "small muted", style: "margin:10px 0 0" }, "Publiée ", o.posted ? `le ${day(o.posted)} ` : "", "sur ", link(o.places[0]), ", " + found) : null,
     track,
-    o.places.length > 1 ? [h("h3", { style: "margin-top:18px" }, `Publiée sur ${o.places.length} sites`), h("table", null, h("tbody", null, o.places.map(p => h("tr", null, h("td", null, link(p)),
+    o.places.length > 1 ? fold([h("b", null, `Publiée sur ${o.places.length} sites`)], [h("table", null, h("tbody", null, o.places.map(p => h("tr", null, h("td", null, link(p)),
       h("td", null, p.source === "origine" ? "Lien donné par le site d'emploi" : [p.posted ? "le " + day(p.posted) : "", p.first_seen ? "trouvée le " + day(p.first_seen) : "", p.closed ? "retirée" : ""].filter(Boolean).join(", ")))))),
-      by ? h("p", { class: "small muted" }, "Filtre : " + by) : null] : null, desc), foot);
+      by ? h("p", { class: "small muted" }, "Filtre : " + by) : null], !phone()) : null, desc), foot);
   const mine = seq;
   const read = async again => {
     const old = [...desc.childNodes];

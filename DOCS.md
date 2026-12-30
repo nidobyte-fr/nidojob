@@ -54,9 +54,15 @@ l'installer. Elle fonctionne sur un ordinateur, pas sur Chrome pour Android.
 - Si elle ne reconnaît pas les offres, choisissez **Montrer une offre sur la page**, puis cliquez
   sur le titre d'une offre. Les autres sont encadrées en vert : vérifiez, puis envoyez. NidoJob
   retient cet exemple pour le site, le bouton **Envoyer** suffit ensuite. Si le site change de
-  présentation, montrez un nouvel exemple. Chaque offre doit avoir un lien vers sa page.
+  présentation, montrez un nouvel exemple. Si les offres n'ont pas de lien,
+  elles sont enregistrées quand même : « Voir l'annonce » ouvre alors la liste du site. Pour ajouter
+  le texte de l'une d'elles, affichez sa fiche et envoyez-la.
+- Certains sites affichent leurs offres dans un cadre venant d'une autre adresse. L'extension vous
+  propose alors de l'autoriser. Chrome garde cet accès : vous pouvez le retirer dans
+  `chrome://extensions`, détails de NidoJob.
 - Elle ne copie ni les champs de formulaire, ni les images, ni les scripts.
-- Chrome lui donne accès à une seule adresse, celle de votre NidoJob, que vous autorisez.
+- Chrome ne lui donne un accès durable qu'aux adresses que vous autorisez : celle de votre NidoJob,
+  et les cadres que vous acceptez.
 
 ## Filtres
 

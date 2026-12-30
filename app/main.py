@@ -82,7 +82,7 @@ def _allowed(request: Request) -> bool:
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
-    public = path in ("/", "/en.js", "/api/login", "/api/health")
+    public = path in ("/", "/en.js", "/icon.png", "/api/login", "/api/health")
     if not public and not _allowed(request):
         return JSONResponse({"detail": "Connexion nécessaire"}, 401)
     # Un formulaire d'un autre site ne peut pas ajouter cet en-tête.
@@ -112,6 +112,11 @@ def index():
 @app.get("/en.js")
 def english():
     return FileResponse(WEB / "en.js", media_type="text/javascript")
+
+
+@app.get("/icon.png")
+def icon():
+    return FileResponse(EXTENSION / "icon.png", media_type="image/png")
 
 
 @app.get("/api/health")

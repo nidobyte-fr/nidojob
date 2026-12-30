@@ -14,16 +14,23 @@ const plural = (n, one, many) => `${n} ${n > 1 ? many || one + "s" : one}`;
 const ask = message => chrome.runtime.sendMessage(message);
 
 let tab;
-async function send(name) {
+async function send(name, frameId) {
   wait("Envoi à NidoJob");
-  const r = await ask({ do: "send", tabId: tab.id, name });
-  if (!r || r.error) { show(el("p", { className: "err" }, (r && r.error) || "L'envoi n'a pas abouti."), el("button", { onclick: () => send(name) }, "Réessayer"), example("Montrer une offre sur la page")); return; }
+  const r = await ask({ do: "send", tabId: tab.id, name, frameId });
+  if (!r || r.error) {
+    const closed = (r && r.closed) || [], f = r && r.facts;
+    show(el("p", { className: "err" }, (r && r.error) || "L'envoi n'a pas abouti."),
+      closed.map(origin => [el("p", {}, `Cette page contient un cadre venant de ${new URL(origin).host}, que Chrome ne laisse pas lire. Les offres y sont peut-être.`), el("button", { onclick: () => allow(origin) }, "Autoriser ce cadre")]).flat(),
+      el("button", { className: closed.length ? "plain" : "", onclick: () => send(name, frameId) }, "Réessayer"), example("Montrer une offre sur la page"),
+      f ? el("p", { className: "muted" }, `Diagnostic : ${f[0]} cadre(s) lu(s), ${f[1]} non lu(s), ${f[2]} lien(s), ${f[3]} caractère(s).`) : null);
+    return;
+  }
   const update = r.extension && newer(r.extension, chrome.runtime.getManifest().version) ? el("p", { className: "muted" }, `Une nouvelle version de l'extension (${r.extension}) est à télécharger dans NidoJob.`) : null;
   if (r.kind === "new") {
-    const input = el("input", { id: "name", value: r.company || "", maxLength: 80, onkeydown: e => { if (e.key === "Enter" && input.value.trim()) send(input.value.trim()); } });
+    const input = el("input", { id: "name", value: r.company || "", maxLength: 80, onkeydown: e => { if (e.key === "Enter" && input.value.trim()) send(input.value.trim(), r.frameId); } });
     show(el("h1", {}, plural(r.total, "offre trouvée", "offres trouvées")), el("ul", {}, r.sample.map(t => el("li", { raw: true }, t))),
       el("p", { className: "muted" }, "Première page de ce site : vérifiez que ce sont bien des offres."), el("label", { htmlFor: "name" }, "Nom de l'entreprise ou du site"), input,
-      el("button", { onclick: () => { if (input.value.trim()) send(input.value.trim()); else input.focus(); } }, "Ajouter à NidoJob"), example("Ce ne sont pas les offres ? Montrez-en une"));
+      el("button", { onclick: () => { if (input.value.trim()) send(input.value.trim(), r.frameId); else input.focus(); } }, "Ajouter à NidoJob"), example("Ce ne sont pas les offres ? Montrez-en une"));
     input.select(); return;
   }
   if (r.kind === "offer") { show(el("h1", {}, r.added ? "Annonce ajoutée" : "Texte de l'annonce enregistré"), el("p", { raw: true }, r.title), update); return; }
@@ -31,6 +38,8 @@ async function send(name) {
     el("p", {}, `${plural(r.read, "offre lue", "offres lues")} sur cette page` + (r.kept ? `, ${plural(r.kept, "retenue", "retenues")} par vos filtres.` : ".")),
     el("p", { className: "muted" }, "Page suivante : affichez-la, puis recommencez."), example("Il manque des offres ? Montrez-en une"), update);
 }
+/* Chrome peut fermer ce menu en posant sa question : il suffit alors de recommencer. */
+const allow = origin => chrome.permissions.request({ origins: [origin + "/*"] }).then(ok => { if (ok) send(); });
 /* Le menu se ferme : la suite se passe dans la page, où l'utilisateur clique sur le titre d'une offre. */
 const example = text => el("button", { className: "plain", onclick: async () => { const r = await ask({ do: "pick", tabId: tab.id }); if (r && r.ok) close(); else show(el("p", { className: "err" }, (r && r.error) || "Chrome ne permet pas de lire cette page.")); } }, text);
 const newer = (a, b) => { const [x, y] = [a, b].map(v => v.split(".").map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };

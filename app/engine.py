@@ -161,6 +161,8 @@ class Engine:
         """Page envoyée par l'extension du navigateur : liste d'offres, ou fiche d'une annonce."""
         address, host = generic.canonical(url), urlsplit(url).hostname or ""
         known = [o for o in self.store.offers("instr(url, ?) > 0", (host,)) if generic.canonical(o["url"]) == address]
+        if not known and not rule:
+            known = self._without_link(html, host)
         if known and not rule:
             sites.refuse_challenge(html, url)
             detail = generic.read_detail(html, url)
@@ -192,6 +194,15 @@ class Engine:
         if found["single"]:
             return {"kind": "offer", "title": offers[0]["title"], "added": added}
         return {"kind": "list", "read": len(offers), "added": added, "kept": kept}
+
+    def _without_link(self, html: str, host: str) -> list[dict]:
+        """Offre sans adresse à elle, reconnue quand sa fiche est affichée : son titre est le seul de ces offres en intertitre."""
+        offers = self.store.offers("instr(url, ?) > 0 AND instr(url, ?) > 0", (host, "#" + generic.NO_LINK))
+        if not offers:
+            return []
+        heads = {generic.norm(generic.clean_title(h.get_text(" ", strip=True))) for h in generic.soup_of(html).find_all(["h1", "h2", "h3"])}
+        shown = [o for o in offers if generic.norm(o["title"]) in heads and urlsplit(o["url"]).hostname == host]
+        return shown if len(shown) == 1 else []
 
     def paste(self, html: str, url: str) -> str:
         key = uuid.uuid4().hex

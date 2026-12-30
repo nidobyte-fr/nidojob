@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1
+
+- L'extension Chrome reprend sa numérotation à 0.2.1, qui suit la 1.1.0. L'ancienne ne signalera pas
+  cette version : téléchargez-la, remplacez le contenu du dossier, puis rechargez l'extension.
+- L'extension lit aussi les offres affichées dans un
+  cadre ou dans un composant fermé, celles dont l'adresse ne change qu'après le `#`, et celles qui
+  n'ont pas de lien. En cas d'échec, une ligne de diagnostic aide à comprendre pourquoi.
+- Sur téléphone, le suivi et la liste des sites sont repliés dans la fiche d'une offre : le texte de
+  l'annonce se voit dès l'ouverture.
+- Icône de NidoJob dans l'onglet du navigateur, en accès direct ou avec Docker.
+
 ## 0.5.0
 
 - Docker : le port par défaut passe de 8099 à **8101**. Pour garder l'ancien, remettez

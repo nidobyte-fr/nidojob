@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from collections import OrderedDict
-from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, Tag
 from soupsieve import SelectorSyntaxError
@@ -58,11 +58,17 @@ def is_challenge(html: str) -> bool:
     return words < 15 and not title and inline > 20000
 
 
+NO_LINK = "nidojob="
+ROUTE = re.compile(r"^(?!:~:).*[/=?]")
+
+
 def canonical(url: str) -> str:
-    """Adresse stable d'une offre : sans suivi ni ancre."""
+    """Adresse stable d'une offre : sans suivi ni ancre.
+
+    Une application à page unique distingue ses pages après le # ("#/offre/12") : cette partie reste."""
     parts = urlsplit(url)
     query = [(k, v) for k, v in parse_qsl(parts.query) if not TRACKING.match(k)]
-    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path.rstrip("/") or "/", urlencode(query), ""))
+    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path.rstrip("/") or "/", urlencode(query), parts.fragment if ROUTE.search(parts.fragment) else ""))
 
 
 def _shape(url: str) -> str | None:
@@ -251,8 +257,8 @@ def offers_like(soup: BeautifulSoup, url: str, rule: dict) -> list[dict]:
         if head is None:
             continue
         around = head if head.name == "a" else head.find_parent("a")
-        links = [around] if around is not None else [head.find("a", href=True), *card.find_all("a", href=True)]
-        rows.append((card, head, [canonical(urljoin(url, a["href"])) for a in links if a is not None and re.match(r"https?:|/|[\w?.]", a.get("href") or "") and not re.match(r"(mailto|tel|javascript|data):", a["href"])]))
+        links = [around] if around is not None and around.get("href") else [head.find("a", href=True), *card.find_all("a", href=True)]
+        rows.append((card, head, [canonical(urljoin(url, a["href"])) for a in links if a is not None and re.match(r"https?:|/|[\w?.#]", a.get("href") or "") and not re.match(r"(mailto|tel|javascript|data):", a["href"])]))
     # Un lien présent dans plusieurs blocs (aide, connexion) ne mène pas à une offre.
     seen: dict[str, int] = {}
     for _, _, links in rows:
@@ -260,11 +266,19 @@ def offers_like(soup: BeautifulSoup, url: str, rule: dict) -> list[dict]:
             seen[link] = seen.get(link, 0) + 1
     out: dict[str, dict] = {}
     for card, head, links in rows:
-        target = next((x for x in links if seen[x] == 1), links[0] if links else None)
+        target = next((x for x in links if seen[x] == 1), links[0] if links and head.find_parent("a") or links and head.name == "a" else None)
         title = clean_title(head.get_text(" ", strip=True))[:200]
         if target and target != canonical(url) and len(title) >= 3 and target not in out:
             out[target] = {"id": target, "url": target, "title": title, "excerpt": _summary(card),
                            "company": _employer(card) if urlsplit(url).hostname in BOARDS else None, **_details(card, title)}
+    if not out:
+        # Offres ouvertes par un script, sans adresse à elles : reconnues à leur titre et à leur lieu.
+        for card, head, _ in rows:
+            title = clean_title(head.get_text(" ", strip=True))[:200]
+            if len(title) >= 3:
+                offer = {"title": title, "excerpt": _summary(card), "company": None, **_details(card, title)}
+                target = canonical(url).split("#")[0] + "#" + NO_LINK + quote(norm(f"{title} {offer.get('location') or ''}").strip().replace(" ", "-"))
+                out.setdefault(target, {**offer, "id": target, "url": target})
     return list(out.values())
 
 

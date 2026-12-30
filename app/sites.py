@@ -148,7 +148,7 @@ def from_browser(html: str, url: str, rule: dict | None = None, kept: list[dict]
     if rule:
         offers = generic.offers_like(soup, url, rule)
         if not offers:
-            raise FetchError("Ces éléments ne mènent pas à une page d'annonce : NidoJob ne peut pas les enregistrer. Ouvrez une annonce, puis envoyez-la.")
+            raise FetchError("NidoJob ne retrouve pas ces éléments dans la page. Cliquez sur le titre d'une offre.")
         return {"single": False, "company": None, "offers": offers}
     # Une seule annonce décrite par la page : c'est sa fiche. Plusieurs, ou aucune : une liste.
     if len(generic.job_postings(soup)) == 1 or generic.has_microdata(soup):

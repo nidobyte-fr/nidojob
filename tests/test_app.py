@@ -3,7 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, networks
+from app import generic, main, networks
 from app.net import FetchError
 from app.store import group_duplicates
 
@@ -563,7 +563,7 @@ def test_extension_a_telecharger(client):
     assert manifest["version"] == client.get("/api/state").json()["extension"] and manifest["version"] in answer.headers["content-disposition"]
     # Aucun accès permanent aux sites : seulement l'onglet cliqué, et l'adresse que l'utilisateur autorise.
     assert "host_permissions" not in manifest and "content_scripts" not in manifest and manifest["permissions"] == ["activeTab", "scripting", "storage"]
-    for name in ("background.js", "words.js", "popup.html", "popup.js", "icon.png"):
+    for name in ("background.js", "page.js", "words.js", "popup.html", "popup.js", "icon.png"):
         assert f"nidojob-extension/{name}" in archive.namelist()
 
 
@@ -591,5 +591,34 @@ def test_exemple_refuse(client):
     url = "https://petit.exemple.fr/postes"
     for rule in ({"item": "div.liste > div.bloc", "title": "h4"}, {"item": "div[[", "title": ""}, {"item": "nav:inconnu(2)", "title": ""}):
         assert send(client, url, CARTES, rule=rule).status_code == 400
-    assert send(client, url, "<div class=bloc><h3>Soudeur</h3></div><div class=bloc><h3>Cariste</h3></div>", rule={"item": "div.bloc", "title": "h3"}).status_code == 400
     assert send(client, url, CARTES, rule={"item": "x" * 700, "title": ""}).status_code == 422
+
+
+def test_favicon_sans_connexion():
+    with TestClient(main.app) as c:
+        icon = c.get("/icon.png")
+        assert icon.status_code == 200 and icon.headers["content-type"] == "image/png" and 'rel="icon"' in c.get("/").text
+
+
+def test_exemple_application_a_page_unique(client):
+    """Les adresses ne diffèrent qu'après le #."""
+    url = "https://rh.exemple.fr/portail#/offres"
+    page = CARTES.replace("/p/", "https://rh.exemple.fr/portail#/offre/")
+    assert send(client, url, page, rule=EXEMPLE, name="RH").json()["added"] == 3
+    assert "https://rh.exemple.fr/portail#/offre/b" in {o["url"] for o in client.get("/api/offers?everything=1").json()}
+    assert generic.canonical("https://a.fr/offre/1#contenu") == "https://a.fr/offre/1"
+
+
+def test_exemple_sans_lien(client):
+    """Offres ouvertes par un script : reconnues à leur titre, puis complétées quand leur fiche est affichée."""
+    url = "https://rh.exemple.fr/portail"
+    page = "<html><body><div class='l'>" + "".join(f"<div class='c'><h3>{t}</h3><p>Caen (14)</p><a href='/aide'>Aide</a></div>" for t in ("Soudeur", "Cariste", "Acheteur")) + "</div></body></html>"
+    rule = {"item": "div.l > div.c", "title": "h3"}
+    assert send(client, url, page, rule=rule, name="RH").json()["added"] == 3
+    again = send(client, url, page).json()
+    assert (again["kind"], again["read"], again["added"]) == ("list", 3, 0)
+    sheet = "<html><body><h1>Cariste</h1><p>Vous conduisez un chariot élévateur dans notre entrepôt de Caen.</p></body></html>"
+    done = send(client, url, sheet).json()
+    assert (done["kind"], done["title"], done["added"]) == ("offer", "Cariste", 0)
+    offer = next(o for o in client.get("/api/offers?everything=1").json() if o["title"] == "Cariste")
+    assert "chariot" in client.get(f"/api/offers/{offer['id']}").json()["description"]
