@@ -859,13 +859,30 @@ VIEWS.reglages = () => {
   const modes = [["ha", "Home Assistant"], ["ntfy", "ntfy"], ["webhook", "Webhook"], ["off", "Aucune"]].filter(([k]) => S.addon || k !== "ha"); if (!S.addon && s.notify_mode === "ha") s.notify_mode = "off";
   drawTarget();
   const save = async () => { await api("settings", "PUT", s); S.settings = s; };
+  const file = h("input", { type: "file", id: "r-file", accept: ".json,application/json", hidden: true, "aria-label": "Fichier de sauvegarde", onchange: act(async () => { const chosen = file.files[0]; if (!chosen) return; const text = await chosen.text(); file.value = ""; await importDialog(text); }) });
   return [h("div", { class: "head" }, h("h2", null, "Réglages")), h("div", { class: "card" },
     h("label", { class: "f", style: "margin-top:0", for: "r-auto" }, "Collecte"), h("select", { id: "r-auto", onchange: e => s.auto = +e.target.value }, [[0, "Manuelle uniquement"], [24, "Automatique, une fois par jour"], [72, "Automatique, tous les 3 jours"], [168, "Automatique, une fois par semaine"]].map(([v, t]) => h("option", { value: String(v), selected: s.auto === v }, t))),
     h("p", { class: "help" }, "Manuelle : rien n'est lu sur les sites sans que vous cliquiez sur « Collecter les annonces ». Les notifications ne concernent que la collecte automatique."),
     h("label", { class: "f", for: "r-mode" }, "Notifications"), h("select", { id: "r-mode", onchange: e => { s.notify_mode = e.target.value; drawTarget(); } }, modes.map(([k, t]) => h("option", { value: k, selected: s.notify_mode === k }, t))), target,
     h("div", { class: "row", style: "margin-top:18px" }, h("button", { class: "btn primary", onclick: act(async () => { await save(); toast("Réglages enregistrés"); }) }, "Enregistrer"), h("button", { class: "btn", onclick: act(async () => { await save(); await api("notify-test", "POST"); toast("Notification envoyée"); }) }, "Enregistrer et tester"))),
+    h("div", { class: "card" }, h("h3", null, "Sauvegarde"), h("p", { class: "help" }, "Un fichier avec vos filtres, vos entreprises, vos connecteurs activés, vos réglages et les annonces de votre suivi, notes et échéances comprises. Les autres annonces n'y sont pas. Ce fichier est personnel : gardez-le pour vous."),
+      h("div", { class: "row", style: "margin-top:12px" }, h("a", { class: "btn", href: "api/backup", download: "nidojob.json" }, "Exporter"), h("button", { class: "btn", onclick: () => file.click() }, "Importer"), file)),
     h("p", { class: "muted small" }, `NidoJob ${S.version}. Vos filtres et vos offres restent sur votre installation.`)];
 };
+
+async function importDialog(text) {
+  let content; try { content = JSON.parse(text); } catch { content = null; }
+  if (!content || typeof content !== "object" || Array.isArray(content)) throw new Error("Ce fichier n'est pas une sauvegarde de NidoJob, ou il est abîmé");
+  const r = await api("backup", "POST", content), auto = { 0: "Manuelle uniquement", 24: "Automatique, une fois par jour", 72: "Automatique, tous les 3 jours", 168: "Automatique, une fois par semaine" }[r.auto] || "Automatique";
+  const row = (name, ...value) => [h("dt", null, name), h("dd", null, value)];
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Importer cette sauvegarde ?"), closeBtn()),
+    h("dl", { class: "about" }, row("Filtres", h("div", null, plural(r.filters, "ajouté")), r.replaced ? h("div", null, plural(r.replaced, "remplacé") + ", de même nom") : null),
+      row("Entreprises", h("div", null, plural(r.sites, "ajoutée")), r.known ? h("div", null, plural(r.known, "déjà présente") + ", sans changement") : null),
+      row("Suivi", h("div", null, plural(r.tracked, "annonce ajoutée", "annonces ajoutées")), r.followed ? h("div", null, plural(r.followed, "déjà suivie") + ", sans changement") : null),
+      row("Connecteurs", r.networks.length ? raw(r.networks.join(", ")) : "Aucun"), row("Collecte", auto)),
+    h("p", { class: "help" }, "Vos connecteurs et vos réglages actuels seront remplacés. Les annonces que vous suivez déjà ici ne changent pas.")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { await api("backup?apply=true", "POST", content); dlg.close(); await refresh(); draw(); toast("Sauvegarde importée"); }) }, "Importer")));
+}
 
 /* --- Connexion (hors Home Assistant) --- */
 function showLogin() {

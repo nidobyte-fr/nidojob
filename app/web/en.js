@@ -9,6 +9,10 @@ const EN = {
 "Le serveur ne répond pas": "The server is not responding", "Connexion nécessaire": "Sign-in required", "Annuler": "Cancel", "Fermer": "Close", "Abandonner": "Cancel",
 "à l'instant": "just now", "jamais": "never", "Site d'origine": "Original site", "Site supprimé": "Deleted site",
 "Branche": "Branch", "Version de test, qui peut encore changer.": "Test version, may still change.",
+"Sauvegarde": "Backup", "Exporter": "Export", "Importer": "Import", "Fichier de sauvegarde": "Backup file", "Importer cette sauvegarde ?": "Import this backup?", "Sauvegarde importée": "Backup imported", "Aucun": "None", "Automatique": "Automatic",
+"Un fichier avec vos filtres, vos entreprises, vos connecteurs activés, vos réglages et les annonces de votre suivi, notes et échéances comprises. Les autres annonces n'y sont pas. Ce fichier est personnel : gardez-le pour vous.": "A file with your filters, companies, enabled job boards, settings and the jobs you track, with their notes and due dates. Other jobs are left out. This file is personal: keep it to yourself.",
+"Vos connecteurs et vos réglages actuels seront remplacés. Les annonces que vous suivez déjà ici ne changent pas.": "Your current job boards and settings will be replaced. Jobs you already track here do not change.",
+"Ce fichier n'est pas une sauvegarde de NidoJob, ou il est abîmé": "This file is not a NidoJob backup, or it is damaged", "Cette sauvegarde vient d'une version plus récente de NidoJob : mettez d'abord NidoJob à jour": "This backup comes from a newer version of NidoJob: update NidoJob first",
 "Passer en mode jour": "Switch to light mode", "Passer en mode nuit": "Switch to dark mode", "Code source sur GitHub": "Source code on GitHub",
 "nouvelles offres": "new jobs", "échéances atteintes": "deadlines reached", "en erreur": "in error",
 "Aucune annonce collectée": "No jobs collected yet", "Arrêter la collecte": "Stop collecting", "Collecter les annonces": "Collect jobs", "lecture en cours": "reading",
@@ -74,6 +78,7 @@ const EN = {
 };
 /* Textes avec une valeur à l'intérieur : chaque partie entre parenthèses est traduite à son tour. */
 const EN_PATTERNS = [
+  ["^(\\d+) annonces? ajoutées?$", "$1 jobs added"], ["^(\\d+) déjà suivies?, sans changement$", "$1 already tracked, unchanged"], ["^(\\d+) ajoutée?s?$", "$1 added"], ["^(\\d+) remplacés?, de même nom$", "$1 replaced, same name"], ["^(\\d+) déjà présentes?, sans changement$", "$1 already there, unchanged"],
   ["^(\\d+) annonces?$", "$1 jobs"], ["^(\\d+) offres?$", "$1 jobs"], ["^(\\d+) nouvelles?$", "$1 new"], ["^(\\d+) jours?$", "$1 days"], ["^(\\d+) retenues?$", "$1 kept"],
   ["^dans (\\d+) min$", "in $1 min"], ["^dans (\\d+) h$", "in $1 h"], ["^dans (\\d+) jours?$", "in $1 days"], ["^il y a (\\d+) min$", "$1 min ago"], ["^il y a (\\d+) h$", "$1 h ago"], ["^il y a (\\d+) jours?$", "$1 days ago"],
   ["^Base locale : (\\d+ annonces?)(?:, collectées ([^.]+))?(?:\\. Prochaine collecte (.+))?$", (a, b, c) => `Local database: ${a}${b ? `, collected ${b}` : ""}${c ? `. Next collection ${c}` : ""}`],

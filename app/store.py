@@ -278,6 +278,40 @@ class Store:
         with self.write() as db:
             db.executemany("UPDATE offers SET due=? WHERE id=?", [(day, i) for i in ids])
 
+    COPIED = ("ext_id", "url", "title", "company", "location", "contracts", "remote", "posted", "description", "excerpt", "terms", "raw",
+              "detailed", "status", "closed", "first_seen", "last_seen", "due")
+
+    def tracked(self) -> list[dict]:
+        """Offres suivies, avec leur journal, pour la sauvegarde."""
+        out = []
+        for offer in self.offers(f"status IN ({','.join('?' * len(TRACKED))}) ORDER BY id", TRACKED):
+            rows = self.db.execute("SELECT day, status, text FROM events WHERE offer_id=? ORDER BY id", (offer["id"],))
+            out.append({"source": offer["source"], **{k: offer[k] for k in self.COPIED}, "events": [dict(e) for e in rows]})
+        return out
+
+    def is_tracked(self, source: str, ext_id: str) -> bool:
+        row = self.db.execute("SELECT status FROM offers WHERE source=? AND ext_id=?", (source, ext_id)).fetchone()
+        return bool(row) and row["status"] in TRACKED
+
+    def restore(self, offers: list[dict]) -> int:
+        """Remet des offres suivies venant d'une sauvegarde. Une offre déjà suivie ici reste telle quelle."""
+        ids = []
+        with self.write() as db:
+            for o in offers:
+                if self.is_tracked(o["source"], o["ext_id"]):
+                    continue
+                old = db.execute("SELECT id FROM offers WHERE source=? AND ext_id=?", (o["source"], o["ext_id"])).fetchone()
+                if old:
+                    db.execute("UPDATE offers SET status=?, due=?, description=COALESCE(description, ?) WHERE id=?", (o["status"], o["due"], o["description"], old["id"]))
+                    db.execute("DELETE FROM events WHERE offer_id=?", (old["id"],))
+                else:
+                    values = {"source": o["source"], **{k: json.dumps(o[k], ensure_ascii=False) if k in ("contracts", "terms", "raw") else o[k] for k in self.COPIED}}
+                    old = {"id": db.execute(f"INSERT INTO offers ({','.join(values)}) VALUES ({','.join('?' * len(values))})", tuple(values.values())).lastrowid}
+                db.executemany("INSERT INTO events (offer_id, day, status, text) VALUES (?,?,?,?)", [(old["id"], e["day"], e["status"], e["text"]) for e in o["events"]])
+                ids.append(old["id"])
+        self.rematch(ids, quiet=True)
+        return len(ids)
+
     # --- Correspondances ----------------------------------------------------
     @staticmethod
     def wants(search: dict, source: str) -> bool:

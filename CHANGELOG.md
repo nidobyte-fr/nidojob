@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8
+
+- Réglages : export et import des filtres, entreprises, connecteurs, réglages et annonces suivies, avec leurs notes et échéances. Les annonces nouvelles, vues ou masquées n'y sont pas.
+
 ## 0.5.7
 
 - Sécurité : une page piégée ne peut plus bloquer la collecte en ralentissant sa lecture.

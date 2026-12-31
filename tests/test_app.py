@@ -691,3 +691,61 @@ def test_a_propos_cite_chaque_bibliotheque():
     listed = re.sub(r"[^a-z0-9]", "", re.search(r"const LIBRARIES = .*", (root / "app/web/index.html").read_text(encoding="utf-8"))[0].lower())
     names = [re.split(r"[=\[]", line)[0].strip() for line in (root / "requirements.txt").read_text().splitlines() if line.strip() and not line.startswith("#")]
     assert names and all(re.sub(r"python-|4$", "", n) in listed for n in names), names
+
+
+def test_sauvegarde(client, tmp_path, monkeypatch):
+    store = main.store
+    one = store.add_site("Alpha", "https://alpha.example/jobs", "page", "Lecture de la page", {"list_url": "https://alpha.example/jobs"})
+    two = store.add_site("Beta", "https://beta.example", "import", "Pages envoyées depuis votre navigateur", {"list_url": "https://beta.example/x"})
+    store.update_site(one, enabled=False)
+    store.save_offers(f"site:{one}", "Alpha", [{"id": "1", "title": "Offre secrète", "url": "https://alpha.example/1"}])
+    client.post("/api/offers/status", json={"ids": [store.offers()[0]["id"]], "status": "ecartee"})
+    # Suivies : une sur le site d'une entreprise, une sur un connecteur, avec note et échéance.
+    store.save_offers(f"site:{two}", "Beta", [{"id": "b", "title": "Chef d'atelier", "url": "https://beta.example/b", "description": "Texte lu"}, {"id": "v", "title": "Déjà vue", "url": "https://beta.example/v"}])
+    store.save_offers("net:indeed", None, [{"id": "i", "title": "Chef de quai", "url": "https://indeed.example/i", "company": "Gamma"}])
+    at = {o["ext_id"]: o["id"] for o in store.offers()}
+    client.post("/api/offers/status", json={"ids": [at["v"]], "status": "vue"})
+    client.post("/api/offers/status", json={"ids": [at["b"]], "status": "postulee"})
+    client.post("/api/offers/status", json={"ids": [at["i"]], "status": "suivie"})
+    client.post("/api/offers/due", json={"ids": [at["b"]], "due": "2027-01-15"})
+    client.post("/api/events", json={"offer_id": at["b"], "day": "2026-12-30", "text": "Appelé"})
+    client.post("/api/searches", json={"name": "Chef", "titles": ["chef"], "sites": [two], "networks": ["indeed"], "notify": False})
+    client.put("/api/networks/indeed", json={"enabled": True})
+    client.put("/api/settings", json={"auto": 24, "notify_mode": "ntfy", "notify_url": "https://ntfy.example/a"})
+    answer = client.get("/api/backup")
+    assert "nidojob-" in answer.headers["content-disposition"] and "Offre secrète" not in answer.text and "Déjà vue" not in answer.text and "cookie_key" not in answer.text
+    saved = answer.json()
+
+    # Sur la même installation : rien en double, l'offre masquée le reste.
+    assert client.post("/api/backup?apply=true", json=saved).json() | {"networks": 0} == {"filters": 0, "replaced": 1, "sites": 0, "known": 2, "networks": 0, "auto": 24, "tracked": 0, "followed": 2}
+    assert len(store.sites()) == 2 and len(store.searches()) == 1 and store.offers()[0]["status"] == "ecartee" and len(store.offers()) == 4
+    assert client.get("/api/backup").json() == saved
+
+    # Sur une autre, où les numéros diffèrent. L'aperçu ne change rien.
+    monkeypatch.setattr(main, "DATA", tmp_path / "autre")
+    with TestClient(main.app, headers=HEAD) as other:
+        other.post("/api/login", json={"password": "motdepasse-test"})
+        main.store.add_site("Autre", "https://autre.example", "page", "", {"list_url": "https://autre.example"})
+        assert other.post("/api/backup", json=saved).json()["sites"] == 2 and len(main.store.sites()) == 1
+        assert other.post("/api/backup?apply=true", json=saved).status_code == 200
+        named = {s["name"]: s for s in main.store.sites()}
+        search = main.store.searches()[0]
+        assert search["sites"] == [named["Beta"]["id"]] and search["networks"] == ["indeed"] and not search["notify"]
+        assert named["Alpha"]["enabled"] == 0 and main.engine.enabled_networks() == ["indeed"]
+        assert main.engine.settings()["auto"] == 24 and main.engine.settings()["notify_url"] == "https://ntfy.example/a"
+        kept = {o["title"]: o for o in main.store.matched() if o["status"] != "nouvelle"}
+        assert set(kept) == {"Chef d'atelier", "Chef de quai"} and len(main.store.offers()) == 2
+        job = kept["Chef d'atelier"]
+        assert (job["source"], job["status"], job["due"], job["description"]) == (f"site:{named['Beta']['id']}", "postulee", "2027-01-15", "Texte lu")
+        assert [e["text"] for e in job["events"]] == ["", "Appelé"] and kept["Chef de quai"]["source"] == "net:indeed"
+        # Suivi modifié ici : un second import ne l'écrase pas. Simplement vue ici : elle reprend son suivi.
+        main.store.set_status([job["id"]], "entretien")
+        main.store.set_status([kept["Chef de quai"]["id"]], "vue")
+        again = other.post("/api/backup?apply=true", json=saved).json()
+        assert (again["tracked"], again["followed"]) == (1, 1)
+        assert {o["title"]: o["status"] for o in main.store.offers()} == {"Chef d'atelier": "entretien", "Chef de quai": "suivie"}
+        # Fichiers refusés, sans rien changer.
+        bad = {**saved, "sites": [{**saved["sites"][0], "url": "javascript:alert(1)"}]}
+        for content in ({}, {**saved, "app": "x"}, {**saved, "format": 99}, bad, {**saved, "offers": [{**saved["offers"][0], "url": "javascript:alert(1)"}]}, {**saved, "offers": [{**saved["offers"][0], "source": "site:9"}]}, {**saved, "sites": []}, {**saved, "sites": [{**s, "kind": "ats:x"} for s in saved["sites"]]}):
+            assert other.post("/api/backup?apply=true", json=content).status_code == 422
+        assert len(main.store.sites()) == 3

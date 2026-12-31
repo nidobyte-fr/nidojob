@@ -204,6 +204,15 @@ derrière un reverse proxy en HTTPS.
 ## Données
 
 Tout est dans `/data/nidojob.db` (SQLite), inclus dans les sauvegardes de l'add-on.
+
+**Réglages > Sauvegarde** exporte un fichier avec vos filtres, vos entreprises, vos
+connecteurs activés, vos réglages et les annonces que vous suivez, avec leur étape, leurs
+notes et leurs échéances. Il s'importe dans une autre installation. Les annonces nouvelles,
+déjà vues ou masquées n'y sont pas. À l'import, un filtre de même nom est remplacé, une
+entreprise déjà présente ou une annonce déjà suivie est gardée telle quelle, les connecteurs
+et réglages sont remplacés. Le fichier est personnel et contient l'adresse d'envoi des
+notifications : ne le partagez pas.
+
 Les offres retirées des sites et non suivies sont oubliées après 60 jours.
 
 Communes : INSEE / Etalab. Coordonnées : [GeoNames](https://www.geonames.org), CC BY 4.0.

@@ -14,19 +14,20 @@ import secrets
 import time
 import zipfile
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from . import VERSION, geo, networks, sites
+from . import VERSION, ats, geo, networks, sites
 from .engine import Engine
 from .matching import evaluate, has
 from .net import FetchError
-from .store import SEARCH_DEFAULT, STATUSES, Store
+from .store import SEARCH_DEFAULT, STATUSES, TRACKED, Store
 from .text import CONTRACTS, norm
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "info").upper(), format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
@@ -548,13 +549,162 @@ def notify_services():
 
 @app.put("/api/settings")
 def settings_update(body: Settings):
-    if body.notify_mode in ("ntfy", "webhook") and not re.match(r"https?://", body.notify_url):
-        raise HTTPException(422, "Indiquez l'adresse d'envoi (http ou https)")
+    _check_settings(body)
     store.set("settings", body.model_dump())
     return {"ok": True}
+
+
+def _check_settings(body: Settings) -> None:
+    if body.notify_mode in ("ntfy", "webhook") and not re.match(r"https?://", body.notify_url):
+        raise HTTPException(422, "Indiquez l'adresse d'envoi (http ou https)")
 
 
 @app.post("/api/notify-test")
 def notify_test():
     engine.send("NidoJob", "Les notifications fonctionnent.")
     return {"ok": True}
+
+
+# --- Sauvegarde ---------------------------------------------------------------
+# Filtres, entreprises, connecteurs, réglages et offres suivies avec leur journal. Les autres offres reviennent à la collecte suivante.
+BACKUP_FORMAT = 1
+NOT_A_BACKUP = "Ce fichier n'est pas une sauvegarde de NidoJob, ou il est abîmé"
+
+
+class SavedSite(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    url: str = Field(pattern=r"^https?://", max_length=2000)
+    kind: str = Field(max_length=40)
+    method: str | None = Field(None, max_length=300)
+    config: dict
+    enabled: bool = True
+
+
+class SavedSearch(Search):
+    # Rang de chaque entreprise dans la liste du fichier : son numéro change d'une installation à l'autre.
+    sites: list[int] | None = Field(None, max_length=500)
+
+
+class SavedEvent(BaseModel):
+    day: date
+    status: Literal[TRACKED] | None = None
+    text: str = Field("", max_length=2000)
+
+
+class SavedOffer(BaseModel):
+    # « site:0 » : première entreprise du fichier. « net:indeed » : connecteur.
+    source: str = Field(pattern=r"^(site:\d+|net:[a-z]+)$", max_length=40)
+    ext_id: str = Field(max_length=2000)
+    url: str = Field(pattern=r"^https?://", max_length=4000)
+    title: str = Field(min_length=1, max_length=1000)
+    company: str | None = Field(None, max_length=500)
+    location: str | None = Field(None, max_length=1000)
+    contracts: list[str] = Field([], max_length=20)
+    remote: bool = False
+    posted: date | None = None
+    description: str | None = None
+    excerpt: str | None = None
+    terms: list[str] = Field([], max_length=500)
+    raw: dict = {}
+    detailed: bool = False
+    status: Literal[TRACKED]
+    closed: bool = False
+    first_seen: datetime
+    last_seen: datetime
+    due: date | None = None
+    events: list[SavedEvent] = Field([], max_length=2000)
+
+    def row(self, source: str) -> dict:
+        row = {**self.model_dump(mode="json"), "source": source}
+        return {**row, **{k: getattr(self, k).isoformat(timespec="seconds") for k in ("first_seen", "last_seen")}}
+
+
+class Backup(BaseModel):
+    app: Literal["nidojob"]
+    format: int
+    filters: list[SavedSearch] = Field([], max_length=200)
+    sites: list[SavedSite] = Field([], max_length=500)
+    networks: list[str] = Field([], max_length=20)
+    offers: list[SavedOffer] = Field([], max_length=20_000)
+    settings: Settings
+
+
+@app.get("/api/backup")
+def backup_export():
+    known = store.sites()
+    rank = {s["id"]: i for i, s in enumerate(known)}
+    filters = []
+    for search in store.searches():
+        kept = {k: search[k] for k in ("name", "enabled", "notify", *SEARCH_DEFAULT)}
+        if kept["sites"] is not None:
+            kept["sites"] = [rank[i] for i in kept["sites"] if i in rank]
+        filters.append(kept)
+    tracked = store.tracked()
+    for offer in tracked:
+        kind, _, key = offer["source"].partition(":")
+        if kind == "site":
+            offer["source"] = f"site:{rank[int(key)]}"
+    content = {"app": "nidojob", "format": BACKUP_FORMAT, "version": VERSION, "date": date.today().isoformat(), "filters": filters,
+               "sites": [{k: bool(s[k]) if k == "enabled" else s[k] for k in SavedSite.model_fields} for s in known],
+               "networks": engine.enabled_networks(), "offers": tracked, "settings": {k: engine.settings()[k] for k in Settings.model_fields}}
+    return Response(json.dumps(content, ensure_ascii=False, indent=1), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="nidojob-{content["date"]}.json"'})
+
+
+def _same_site(site: dict) -> tuple:
+    if site["kind"] == "import":  # une page envoyée ou collée : le site compte, pas l'adresse exacte
+        return "import", urlsplit(site["url"]).hostname, norm(site["name"])
+    return site["kind"], site["config"].get("list_url") or site["url"], site["config"].get("token")
+
+
+@app.post("/api/backup")
+def backup_import(body: dict, apply: bool = False):
+    """Ajoute le contenu d'une sauvegarde à ce qui existe. Sans `apply`, dit seulement ce qui changerait."""
+    if body.get("app") == "nidojob" and isinstance(body.get("format"), int) and body["format"] > BACKUP_FORMAT:
+        raise HTTPException(422, "Cette sauvegarde vient d'une version plus récente de NidoJob : mettez d'abord NidoJob à jour")
+    try:
+        saved = Backup.model_validate(body)
+    except ValidationError:
+        raise HTTPException(422, NOT_A_BACKUP) from None
+    kinds = {"page", "sitemap", "rss", "import", *(f"ats:{key}" for key in ats.NAMES)}
+    if any(s.kind not in kinds for s in saved.sites) or any(i not in range(len(saved.sites)) for f in saved.filters for i in f.sites or []):
+        raise HTTPException(422, NOT_A_BACKUP)
+    places = [(o, *o.source.split(":")) for o in saved.offers]
+    if any(int(key) >= len(saved.sites) if kind == "site" else key not in networks.NETWORKS for _, kind, key in places):
+        raise HTTPException(422, NOT_A_BACKUP)
+    _check_settings(saved.settings)
+    searches = [(f, f.data()) for f in saved.filters]
+    present = {_same_site(s): s["id"] for s in store.sites()}
+    names = {norm(s["name"]): s["id"] for s in store.searches()}
+    active = [k for k in networks.NETWORKS if k in saved.networks]
+    fresh = {_same_site(s.model_dump()) for s in saved.sites} - set(present)
+    replaced = {norm(f.name) for f in saved.filters} & set(names)
+    summary = {"filters": len({norm(f.name) for f in saved.filters} - set(names)), "replaced": len(replaced), "sites": len(fresh),
+               "known": len({_same_site(s.model_dump()) for s in saved.sites}) - len(fresh), "networks": [networks.NETWORKS[k]["name"] for k in active],
+               "auto": saved.settings.auto}
+    here = [present.get(_same_site(s.model_dump())) for s in saved.sites]
+    followed = sum(store.is_tracked(f"site:{here[int(key)]}" if kind == "site" else o.source, o.ext_id) for o, kind, key in places)
+    summary |= {"tracked": len(places) - followed, "followed": followed}
+    if not apply:
+        return summary
+    if engine.busy():
+        raise HTTPException(409, "Une collecte est en cours : attendez sa fin ou arrêtez-la")
+    ids = []
+    for site in saved.sites:
+        key = _same_site(site.model_dump())
+        if key not in present:
+            present[key] = store.add_site(site.name.strip(), site.url, site.kind, site.method or "", site.config)
+            store.update_site(present[key], enabled=site.enabled)
+        ids.append(present[key])
+    store.restore([o.row(f"site:{ids[int(key)]}" if kind == "site" else o.source) for o, kind, key in places])
+    for search, data in searches:
+        if data["sites"] is not None:
+            data["sites"] = sorted({ids[i] for i in data["sites"]})
+        if data["networks"] is not None:
+            data["networks"] = [k for k in data["networks"] if k in networks.NETWORKS]
+        names[norm(search.name)] = store.save_search(names.get(norm(search.name)), search.name.strip(), data, search.enabled, search.notify)
+    for key in networks.NETWORKS:
+        engine.update_network(key, enabled=key in active)
+    store.set("settings", saved.settings.model_dump())
+    engine.revision += 1
+    return summary
