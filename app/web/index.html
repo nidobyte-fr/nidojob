@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="fr" data-nidojob>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NidoJob</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#f3f5f4">
+<style>
+:root {
+  --bg:#f3f5f4; --card:#fff; --text:#17211d; --muted:#5d6b65; --line:#dde4e0; --accent:#0c6b52; --on-accent:#fff; --soft:#e4f1ec;
+  --chip:#edf1ef; --warn:#8a5a00; --warn-bg:#fdf1d8; --err:#b3261e; --err-bg:#fbe5e3; --input:#fff; font-size:15px; color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark) { :root:not([data-theme=light]) {
+  --bg:#101513; --card:#18201d; --text:#e4ebe8; --muted:#98a8a1; --line:#2a3530; --accent:#5cc9a5; --on-accent:#06281e; --soft:#17322a;
+  --chip:#232d29; --warn:#e6b450; --warn-bg:#33290f; --err:#ff8a80; --err-bg:#3a1b19; --input:#121916;
+} }
+:root[data-theme=dark] {
+  --bg:#101513; --card:#18201d; --text:#e4ebe8; --muted:#98a8a1; --line:#2a3530; --accent:#5cc9a5; --on-accent:#06281e; --soft:#17322a;
+  --chip:#232d29; --warn:#e6b450; --warn-bg:#33290f; --err:#ff8a80; --err-bg:#3a1b19; --input:#121916;
+}
+:root[data-theme=light] { color-scheme:light; } :root[data-theme=dark] { color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.45; }
+button,input,select { font:inherit; color:inherit; }
+a { color:var(--accent); }
+h1 { font-size:1.2rem; margin:0; } h2 { font-size:1.15rem; margin:0; } h3 { font-size:1rem; margin:0; overflow-wrap:anywhere; }
+[hidden] { display:none !important; }
+.app { max-width:1180px; margin:0 auto; padding:16px 16px 60px; }
+.top { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.version { color:var(--muted); font-size:.8rem; font-weight:500; margin-left:2px; white-space:nowrap; }
+.dev { background:var(--warn-bg); color:var(--warn); border:1px solid currentColor; border-radius:6px; padding:1px 6px; font-size:.72rem; font-weight:700; letter-spacing:.04em; vertical-align:middle; }
+#run { white-space:nowrap; display:inline-flex; align-items:center; gap:8px; }
+svg { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.btn.icon { display:inline-flex; align-items:center; justify-content:center; padding:8px 10px; }
+.stage { margin-bottom:22px; } .stage > h2, .stage > summary { font-size:1rem; font-weight:600; margin:0 0 8px; } .stage > summary { cursor:pointer; }
+.fold { margin-top:16px; } .fold > summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; cursor:pointer; list-style:none; } .fold > summary::-webkit-details-marker { display:none; } .fold > summary::before { content:""; width:7px; height:7px; margin:0 5px 0 3px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(-45deg); } .fold[open] > summary::before { transform:rotate(45deg); }
+.track { margin-top:6px; border:1px solid var(--line); border-radius:12px; background:var(--bg); } .track > div { padding:12px 14px; } .track > label { padding:12px 14px; } .track > * + * { border-top:1px solid var(--line); }
+.track h3, .fields + h3 { font-size:.95rem; } .between { display:flex; align-items:center; justify-content:space-between; gap:12px; } .between .btn { white-space:nowrap; flex:none; }
+.steps { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .steps button { border:1px solid var(--line); background:var(--card); border-radius:18px; padding:6px 13px; min-height:36px; font-size:.9rem; cursor:pointer; }
+.steps button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
+input[type=date], textarea { border:1px solid var(--line); border-radius:8px; background:var(--input); color:inherit; font:inherit; padding:7px 10px; min-height:40px; } textarea { width:100%; min-height:76px; resize:vertical; display:block; }
+.track form { margin-top:10px; display:grid; gap:8px; } .track form .between { flex-wrap:wrap; } .track form .row { flex-wrap:nowrap; margin-left:auto; } .track ol { list-style:none; margin:8px 0 0; padding:0; } .track li { display:flex; gap:12px; align-items:baseline; padding:5px 0; }
+.track li .grow { flex:1; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; } .track li .when { color:var(--muted); font-size:.86rem; white-space:nowrap; min-width:52px; }
+.track li button { border:0; background:none; color:var(--muted); cursor:pointer; padding:4px 8px; }
+.close { border:0; background:none; border-radius:50%; width:40px; height:40px; flex:none; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); margin:-6px -8px 0 0; } .close svg { width:22px; height:22px; }
+.fields { display:grid; grid-template-columns:minmax(110px,auto) 1fr; gap:6px 16px; margin:0 0 18px; font-size:.94rem; } .fields dt { color:var(--muted); } .fields dd { margin:0; overflow-wrap:anywhere; }
+.fields.dates { margin:10px 0 0; grid-template-columns:78px 1fr; gap:3px 10px; font-size:.88rem; } .late, .late .muted { color:var(--warn); font-weight:600; }
+nav svg { display:none; }
+.desc p { margin:0 0 12px; } .desc p.short { margin:0 0 4px; }
+.top .state { color:var(--muted); font-size:.87rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+nav { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:18px; overflow-x:auto; }
+nav button { border:0; background:none; padding:10px 14px; color:var(--muted); font-weight:600; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; }
+nav button[aria-selected=true] { color:var(--accent); border-color:var(--accent); }
+nav .n { font-weight:600; font-size:.78rem; background:var(--chip); border-radius:9px; padding:1px 7px; margin-left:4px; }
+nav .n.err { background:var(--err-bg); color:var(--err); }
+.btn { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:7px 13px; cursor:pointer; text-decoration:none; color:var(--text); display:inline-block; min-height:38px; }
+.btn:hover { border-color:var(--accent); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
+.btn.danger { color:var(--err); } .btn:disabled { opacity:.55; cursor:default; }
+.btn.small { padding:4px 10px; min-height:32px; font-size:.88rem; }
+.btn.on { background:var(--soft); border-color:var(--accent); color:var(--accent); font-weight:600; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.muted { color:var(--muted); } .small { font-size:.87rem; }
+.tag { font-size:.8rem; background:var(--chip); border-radius:6px; padding:2px 8px; white-space:nowrap; }
+.tag.warn { background:var(--warn-bg); color:var(--warn); } .tag.err { background:var(--err-bg); color:var(--err); } .tag.ok { background:var(--soft); color:var(--accent); }
+.note { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:9px 12px; font-size:.9rem; margin:10px 0; }
+.note.err { background:var(--err-bg); color:var(--err); }
+.empty { text-align:center; padding:44px 20px; color:var(--muted); } .empty h2 { color:var(--text); margin-bottom:6px; } .empty .btn { margin-top:14px; }
+input[type=text],input[type=url],input[type=password],input[type=number],input[type=search],select { width:100%; background:var(--input); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:40px; }
+label.f { display:block; font-weight:600; margin:16px 0 5px; } .help { color:var(--muted); font-size:.86rem; margin:4px 0 0; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; } .bar input[type=search] { flex:1 1 200px; width:auto; } .bar select { width:auto; max-width:100%; flex:0 1 auto; }
+.offer { display:grid; grid-template-columns:1fr auto; gap:4px 14px; cursor:pointer; }
+.boxes { flex-basis:100%; gap:6px 16px; flex-wrap:wrap; }
+@media (hover:hover) { .offer:hover { border-color:var(--accent); } }
+.offer.new h3::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-right:8px; vertical-align:middle; }
+@media (max-width:640px) { #run .long { display:none; } } footer { margin-top:28px; text-align:center; } footer a { color:inherit; } .about { display:grid; grid-template-columns:auto 1fr; gap:10px 18px; margin:16px 0; } .about dt { color:var(--muted); } .about dd { margin:0; } @media (max-width:400px) { .top { gap:4px; } .top .btn.icon { min-width:0; width:36px; padding-left:0; padding-right:0; justify-content:center; text-align:center; } #run svg { display:none; } } .seenall { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .offer.seen { background:transparent; } .offer.seen h3 { font-weight:500; color:var(--muted); }
+#toast button { border:0; background:none; color:inherit; font-weight:700; text-decoration:underline; margin-left:12px; cursor:pointer; }
+.offer .meta { color:var(--muted); font-size:.92rem; } .offer .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.offer .acts { display:flex; gap:6px; align-items:start; } .offer .when { color:var(--muted); font-size:.86rem; white-space:nowrap; text-align:right; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; background:var(--input); border:1px solid var(--line); border-radius:8px; padding:5px; }
+.chips .more { border:0; border-radius:6px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:.88rem; padding:4px 10px; cursor:pointer; }
+.words { flex:1 1 260px; min-width:0; } .words .help { margin:3px 2px 0; }
+.chips:focus-within { border-color:var(--accent); } .chips input { flex:1 1 150px; width:auto; border:0; min-height:30px; padding:3px 6px; background:none; outline:none; }
+.chip { display:inline-flex; align-items:center; gap:4px; background:var(--soft); border-radius:6px; padding:3px 4px 3px 9px; font-size:.92rem; overflow-wrap:anywhere; }
+.chip button { border:0; background:none; cursor:pointer; padding:2px 7px; color:var(--muted); font-size:1rem; line-height:1; }
+.chip select { width:auto; min-height:26px; padding:1px 4px; font-size:.85rem; }
+.pick { position:relative; } .menu { position:absolute; z-index:5; left:0; right:0; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #0003; max-height:260px; overflow:auto; }
+.menu button { display:block; width:100%; text-align:left; border:0; background:none; padding:9px 12px; cursor:pointer; } .menu button:hover,.menu button:focus { background:var(--soft); }
+.checks { display:flex; flex-wrap:wrap; gap:6px 16px; } .checks label,.check { display:inline-flex; gap:7px; align-items:center; min-height:32px; cursor:pointer; }
+input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); flex:none; }
+.switch { position:relative; width:44px; height:26px; flex:none; } .switch input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; z-index:1; }
+.switch span { position:absolute; inset:0; border-radius:13px; background:var(--muted); opacity:.45; pointer-events:none; } .switch span::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .12s; }
+.switch input:checked + span { background:var(--accent); opacity:1; } .switch input:checked + span::after { left:21px; } .switch input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+.line { display:flex; align-items:center; gap:14px; } .line .grow { flex:1; min-width:0; }
+dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); width:min(720px,calc(100vw - 24px)); max-height:calc(100dvh - 40px); padding:0; overflow:auto; }
+dialog::backdrop { background:#0008; } .dlg { padding:18px 20px; } .dlg > .head { position:sticky; top:0; z-index:2; background:var(--card); flex-wrap:nowrap; align-items:flex-start; margin:-18px 0 4px; padding:18px 0 8px; } .dlg > .head h2 { overflow-wrap:anywhere; min-width:0; }
+.foot { position:sticky; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 20px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.foot .left { margin-right:auto; }
+.desc { overflow-wrap:anywhere; margin-top:16px; border-top:1px solid var(--line); padding-top:14px; }
+table { width:100%; border-collapse:collapse; font-size:.92rem; margin-top:8px; } td { padding:6px 10px 6px 0; border-top:1px solid var(--line); vertical-align:top; } td + td { color:var(--muted); }
+.preview { background:var(--soft); border-radius:8px; padding:10px 12px; margin-top:18px; } .preview ul { margin:6px 0 0; padding-left:18px; }
+#toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:8px; z-index:30; max-width:calc(100vw - 32px); }
+.spin { display:inline-block; width:14px; height:14px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s .8s linear infinite; vertical-align:-2px; margin-right:7px; } @keyframes s { to { transform:rotate(360deg); } }
+#boot[hidden] { display:none; } #boot { min-height:60vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--muted); }
+#busy { position:fixed; top:0; left:0; right:0; height:3px; z-index:30; overflow:hidden; } #busy::after, .gauge.unknown::after { content:""; position:absolute; top:0; bottom:0; width:35%; background:var(--accent); animation:slide 1.1s ease-in-out infinite; } @keyframes slide { from { left:-35%; } to { left:100%; } }
+#work:empty { display:none; } #work { margin-bottom:14px; } #work:not(.over) { position:sticky; top:8px; z-index:9; } #work .card { margin:0; padding:11px 14px; border-color:var(--accent); box-shadow:0 4px 14px rgb(0 0 0 / .14); }
+#work .card.lost { border-color:var(--warn); } #work .between { align-items:flex-start; } #work .what { min-width:0; overflow-wrap:anywhere; } #work .close { margin:-9px -9px -9px 0; }
+.gauge { position:relative; height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin-top:9px; } .gauge > i { display:block; height:100%; border-radius:3px; background:var(--accent); transition:width .5s; }
+.btn.busy::before { content:""; display:inline-block; width:12px; height:12px; margin-right:7px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; vertical-align:-1px; animation:s .8s linear infinite; }
+.wait { opacity:.4; transition:opacity .1s; } .count { border-radius:6px; padding:1px 6px; margin-left:-6px; } .count.flash { animation:flash 1.1s; } @keyframes flash { from { background:var(--soft); color:var(--accent); } }
+@media (prefers-reduced-motion:reduce) { #busy::after, .gauge.unknown::after, .count.flash { animation-duration:3s; } .spin { animation-duration:3s; } .switch span::after { transition:none; } }
+@media (max-width:640px) {
+  .app { padding:12px 10px 84px; } .offer { grid-template-columns:1fr; } .offer .when { text-align:left; } .offer .acts { margin-top:6px; }
+  nav { position:fixed; left:0; right:0; bottom:0; z-index:10; margin:0; background:var(--card); border-top:1px solid var(--line); border-bottom:0; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; padding:12px 2px; font-size:.78rem; border-bottom:0; } nav .n { display:none; } nav button[aria-selected=true] { background:var(--soft); }
+  .top .state { display:none; } .sub { display:block; line-height:1.1; white-space:nowrap; } .version { margin:0; } .sub .dev { font-size:.62rem; padding:0 4px; } .top { gap:8px; } .top h1 { flex:1; font-size:1.1rem; } #run { padding:7px 10px; gap:6px; font-size:.92rem; }
+  .boxes { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; } .boxes > .muted { display:none; }
+  .bar { gap:6px; } .words { flex-basis:100%; } .bar select { flex:1 1 40%; min-width:0; width:40%; } #toast { bottom:76px; } .line.wrap { flex-wrap:wrap; } .line.wrap .grow { flex-basis:70%; }
+  nav button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 3px 7px; font-size:.68rem; font-weight:500; flex:1 1 auto; } nav svg { display:block; width:21px; height:21px; }
+  dialog.sheet { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; } dialog.sheet[open] { display:flex; flex-direction:column; } .sheet .dlg { flex:1; padding:14px 16px; } .sheet .dlg > .head { margin-top:-14px; padding-top:14px; }
+  .sheet .head h2 { font-size:1.05rem; }
+  .fold > summary { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  .sheet .foot { padding:10px 16px calc(10px + env(safe-area-inset-bottom)); } .foot.even { flex-wrap:nowrap; } .foot.even .btn { flex:1 1 auto; margin:0; text-align:center; padding-left:8px; padding-right:8px; }
+}
+</style>
+</head>
+<body>
+<div id="busy" hidden></div>
+<div id="boot" role="status"><span><span class="spin"></span><span id="loading">Chargement de NidoJob</span></span></div>
+<div class="app" id="app" hidden>
+  <header class="top"><h1>NidoJob <span class="sub"><span class="version" id="version"></span> <span class="dev" id="dev" hidden>DEV</span></span></h1><span class="state" id="state" role="status"></span><button class="btn icon" id="lang" type="button"></button><button class="btn icon" id="theme" type="button"></button><a class="btn icon" id="source" href="https://github.com/nidobyte-fr/nidojob" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.3-4-2.2-6-2.7m12 5.2v-3.6a3 3 0 0 0-.9-2.4c2.9-.3 5.9-1.4 5.9-6.4a5 5 0 0 0-1.4-3.4 4.600 4.600 0 0 0-.1-3.400s-1.100-.3-3.600 1.300a12.300 12.300 0 0 0-6.400 0C6 2 4.900 2.300 4.900 2.300a4.600 4.600 0 0 0-.1 3.400A5 5 0 0 0 3.400 9.100c0 5 3 6.100 5.900 6.400a3 3 0 0 0-.9 2.400v3.600"/></svg></a><button class="btn icon" id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.500v.1"/></svg></button><button class="btn primary" id="run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.6L20.5 9M20.5 4v5h-5M20 13a8 8 0 0 1-14 4.6L3.5 15M3.5 20v-5h5"/></svg><span>Collecter les annonces</span></button></header>
+  <nav role="tablist" id="tabs"></nav>
+  <div id="work" role="status"></div>
+  <main id="view"></main>
+  <footer class="muted small">© <a href="https://nidobyte.fr" target="_blank" rel="noopener noreferrer">Nidobyte</a> · <a href="https://github.com/nidobyte-fr/nidojob/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a></footer>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="en.js"></script>
+<script>
+"use strict";
+/* --- Langue : celle de l'appareil, sauf choix contraire. Les textes sont écrits en français, web/en.js les traduit. --- */
+let lang = (navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
+try { const kept = localStorage.getItem("nidojob.lang"); if (kept === "fr" || kept === "en") lang = kept; } catch { /* stockage indisponible */ }
+const LOC = () => lang === "en" ? "en-GB" : "fr-FR";
+function T(text) {
+  if (lang !== "en" || typeof text !== "string" || !text.trim() || text.length > 500) return text;
+  if (Object.hasOwn(EN, text)) return EN[text];
+  if (/\S · /.test(text)) return text.split(" · ").map(T).join(" · ");
+  for (const [rule, to] of EN_PATTERNS) {
+    const m = rule.exec(text); if (!m) continue;
+    const parts = m.slice(1).map(p => p && p !== text ? T(p) : p);
+    return (typeof to === "function" ? to(...parts) : to.replace(/\$(\d)/g, (_, i) => parts[i - 1] || "")).replace(/\b1 (?=(other )?(job|day)s\b)((?:other )?(?:job|day))s\b/g, "1 $3").replace(/\b(1 (?:other )?job) match\b/g, "$1 matches");
+  }
+  return text;
+}
+/* Texte venu d'une annonce ou de l'utilisateur : jamais traduit. */
+const raw = text => document.createTextNode(text ?? "");
+/* Tout le contenu venu du web passe par h() : texte seulement, jamais de HTML. */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (k in e && typeof v !== "string") e[k] = v;
+    else if (k === "value") e.value = v;
+    else e.setAttribute(k, v === true ? "" : k === "title" || k === "aria-label" || k === "placeholder" ? T(v) : v);
+  }
+  for (const kid of kids.flat(9)) if (kid != null && kid !== false) e.append(T(kid));
+  return e;
+}
+const $ = id => document.getElementById(id);
+const dlg = $("dlg");
+let S = null, offers = [], tab = "offres", seq = 0;
+const filter = { search: "", source: "", terms: [], found: null, unread: false, fresh: true, seen: true, followed: true, hidden: false, closed: false, doubt: true, blind: false };
+/* Les cases « Afficher » sont retenues par le navigateur. */
+const BOXES = ["fresh", "seen", "followed", "hidden", "closed", "doubt", "blind"];
+try { const kept = JSON.parse(localStorage.getItem("nidojob.afficher")) || {}; BOXES.forEach(k => { if (typeof kept[k] === "boolean") filter[k] = kept[k]; }); } catch { /* stockage indisponible */ }
+const keepBoxes = () => { try { localStorage.setItem("nidojob.afficher", JSON.stringify(Object.fromEntries(BOXES.map(k => [k, filter[k]])))); } catch { /* stockage indisponible */ } };
+const TABS = [["offres", "Offres"], ["suivi", "Suivi"], ["recherches", "Filtres"], ["sites", "Entreprises"], ["connecteurs", "Connecteurs"], ["reglages", "Réglages"]];
+const MISSING = { lieu: "Lieu imprécis", contrat: "Contrat non indiqué", "mots-clés": "Texte non lu", entreprise: "Entreprise non indiquée" };
+const STATUS = { nouvelle: "Pas encore vue", vue: "Déjà vue", suivie: "Suivie", postulee: "Candidature envoyée", entretien: "Entretien", proposition: "Proposition reçue", refusee: "Refus", sans_suite: "Sans suite", ecartee: "Masquée" };
+const TRACKED = ["suivie", "postulee", "entretien", "proposition", "refusee", "sans_suite"], ENDED = ["refusee", "sans_suite"];
+const STEPS = { suivie: "À postuler", postulee: "Envoyée", entretien: "Entretien", proposition: "Proposition", refusee: "Refus", sans_suite: "Sans suite" };
+const tracked = o => TRACKED.includes(o.status);
+
+/* Barre en haut de l'écran dès qu'une demande dure plus d'un instant. Les relevés automatiques ne la montrent pas. */
+let pending = 0, busyTimer;
+function busy(step) {
+  pending += step;
+  if (!pending) { clearTimeout(busyTimer); busyTimer = null; $("busy").hidden = true; }
+  else if (!busyTimer) busyTimer = setTimeout(() => $("busy").hidden = false, 150);
+}
+async function api(path, method = "GET", body, quiet) {
+  if (quiet) return call(path, method, body);
+  busy(1);
+  try { return await call(path, method, body); } finally { busy(-1); }
+}
+async function call(path, method, body) {
+  let r;
+  try {
+    r = await fetch("api/" + path, { method, headers: { "Content-Type": "application/json", "X-NidoJob": "1" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch { throw new Error("Le serveur ne répond pas"); }
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== "login") { showLogin(); throw new Error("Connexion nécessaire"); }
+  if (!r.ok) throw new Error(Array.isArray(data.detail) ? "Valeur non acceptée : " + (data.detail[0].loc || []).slice(1).join(" ") : data.detail || "Erreur " + r.status);
+  return data;
+}
+let toastTimer;
+function toast(text, undo) { $("toast").replaceChildren(T(text), ...(undo ? [h("button", { onclick: act(async () => { $("toast").hidden = true; await undo(); }) }, raw(lang === "en" ? "Undo" : "Annuler"))] : [])); $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, undo ? 8000 : 4000); }
+const act = fn => async e => { const b = e && e.currentTarget; if (b && b.tagName === "BUTTON") { b.disabled = true; b.classList.add("busy"); } try { await fn(e); } catch (err) { toast(err.message); } finally { if (b && b.tagName === "BUTTON") { b.disabled = false; b.classList.remove("busy"); } } };
+const plural = (n, one, many) => `${n} ${n > 1 ? many || one + "s" : one}`;
+function ago(iso) {
+  if (!iso) return "jamais";
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 0) { const f = -m; return f < 60 ? `dans ${f} min` : `dans ${Math.round(f / 60)} h`; }
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${plural(Math.round(m / 1440), "jour")}`;
+}
+const day = iso => iso ? new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString(LOC(), { day: "numeric", month: "short", year: iso.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }) : "";
+function sourceName(key) {
+  const [k, v] = key.split(":");
+  if (k === "origine") return "Site d'origine";
+  return k === "site" ? (S.sites.find(s => s.id == v) || { name: "Site supprimé" }).name : (S.networks.find(n => n.key === v) || { name: v }).name;
+}
+
+function svg(d) {
+  const make = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  const e = make("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }); e.append(make("path", { d })); return e;
+}
+const ICONS = { offres: "M3 8h18v12H3zM9 8V4h6v4M3 13h18", suivi: "M6 3h12v18l-6-4.5L6 21z", recherches: "M3 5h18l-7 8.5V20l-4-2v-4.5z", sites: "M5 21V4h10v17M15 10h4v11M3 21h18M8.5 8h3M8.5 12h3M8.5 16h3",
+  connecteurs: "M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7L12 17", reglages: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" };
+
+/* --- Jour et nuit : le réglage du système, sauf choix contraire --- */
+const system = matchMedia("(prefers-color-scheme:dark)");
+const dark = () => (document.documentElement.dataset.theme || (system.matches ? "dark" : "light")) === "dark";
+function theme(choice) {
+  if (choice) { document.documentElement.dataset.theme = choice; try { localStorage.setItem("nidojob.theme", choice); } catch { /* stockage indisponible */ } }
+  const label = dark() ? "Passer en mode jour" : "Passer en mode nuit";
+  $("theme").title = T(label); $("theme").setAttribute("aria-label", T(label));
+  const icon = dark() ? svg("M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8") : svg("M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z");
+  $("theme").replaceChildren(icon);
+  // Barre du téléphone à la couleur de la page.
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+}
+try { const kept = localStorage.getItem("nidojob.theme"); if (kept === "dark" || kept === "light") document.documentElement.dataset.theme = kept; } catch { /* stockage indisponible */ }
+function language(choice) {
+  if (choice) { lang = choice; try { localStorage.setItem("nidojob.lang", choice); } catch { /* stockage indisponible */ } }
+  document.documentElement.lang = lang;
+  const label = lang === "en" ? "Passer en français" : "Switch to English";
+  $("lang").textContent = lang === "en" ? "FR" : "EN"; $("lang").title = label; $("lang").setAttribute("aria-label", label);
+  $("source").title = T("Code source sur GitHub"); $("source").setAttribute("aria-label", T("Code source sur GitHub"));
+  $("about").title = T("À propos"); $("about").setAttribute("aria-label", T("À propos")); $("loading").textContent = T("Chargement de NidoJob"); theme();
+}
+/* Bibliothèques et données utilisées, avec leur licence. */
+const REPO = "https://github.com/nidobyte-fr/nidojob";
+const LIBRARIES = [["FastAPI", "MIT", "https://github.com/fastapi/fastapi"], ["Uvicorn", "BSD-3-Clause", "https://github.com/encode/uvicorn"], ["HTTPX", "BSD-3-Clause", "https://github.com/encode/httpx"], ["Beautiful Soup", "MIT", "https://www.crummy.com/software/BeautifulSoup/"], ["JobSpy", "MIT", "https://github.com/speedyapply/JobSpy"]];
+function about() {
+  const link = (url, text) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, raw(text)), row = (name, ...value) => [h("dt", null, name), h("dd", null, value)];
+  const number = S ? S.version : "";
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "À propos"), closeBtn()),
+    h("dl", { class: "about" },
+      row("Application", raw("NidoJob" + (number ? " v" + number : ""))),
+      S && S.dev ? row("Branche", h("span", { class: "dev" }, raw("DEV")), h("div", { class: "muted small" }, "Version de test, qui peut encore changer.")) : null,
+      row("Auteur", raw("© "), link("https://nidobyte.fr", "Nidobyte")),
+      row("Licence", link(REPO + "/blob/main/LICENSE", "MIT")),
+      row("Code source", link(REPO + (S && S.dev ? "/tree/dev" : ""), "GitHub")),
+      row("Bibliothèques", LIBRARIES.map(([name, licence, url]) => h("div", null, link(url, name), raw(" (" + licence + ")")))),
+      row("Données", h("div", null, link("https://www.geonames.org", "GeoNames"), raw(" (CC BY 4.0)")), h("div", null, raw("INSEE / Etalab"))))));
+}
+$("about").onclick = about;
+language(); $("lang").onclick = () => { language(lang === "en" ? "fr" : "en"); if (S) { frame(); draw(); } if (!$("app").hidden) return; if (dlg.open) { dlg.close(); showLogin(); } };
+system.addEventListener("change", () => theme());
+$("theme").onclick = () => theme(dark() ? "light" : "dark");
+
+/* « * » : toute la base locale, y compris hors filtres. Elle n'est chargée que sur demande. */
+const EVERYTHING = "*", loadOffers = quiet => api("offers" + (filter.search === EVERYTHING ? "?everything=1" : ""), "GET", undefined, quiet);
+const kept = o => Object.keys(o.searches).length > 0;
+/* Texte non lu et aucun mot-clé trouvé dans le titre ou l'extrait : impossible de dire si l'offre répond au filtre. */
+const blind = o => { const one = filter.search && filter.search !== EVERYTHING && o.searches[filter.search], lists = one ? [one] : Object.values(o.searches); return lists.length > 0 && lists.every(d => d.includes("mots-clés")); };
+const sure = o => Object.values(o.searches).some(d => !d.includes("mots-clés"));
+
+/* --- Cadre --- */
+async function refresh(full = true) {
+  S = await api("state");
+  if (full) { offers = await loadOffers(); await find(); }
+  $("app").hidden = false;
+  frame();
+}
+function frame() {
+  $("dev").hidden = !S.dev; $("dev").title = T("Version de test, qui peut encore changer.");
+  document.title = S.dev ? "NidoJob (dev)" : "NidoJob";
+  if (S.dev) $("source").href = REPO + "/tree/dev";
+  const fresh = offers.filter(o => o.status === "nouvelle" && !o.closed && sure(o)).length;
+  const bad = S.sites.filter(s => s.enabled && s.status === "erreur").length;
+  const badNet = S.networks.filter(n => n.enabled && n.status === "erreur").length;
+  const late = offers.filter(o => tracked(o) && !ENDED.includes(o.status) && o.due && o.due <= today()).length;
+  const counts = { offres: fresh, suivi: late, sites: bad, connecteurs: badNet };
+  $("tabs").replaceChildren(...TABS.map(([k, label]) => h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; frame(); draw(); scrollTo(0, 0); } },
+    svg(ICONS[k]), label, counts[k] ? h("span", { class: "n" + (k === "offres" ? "" : " err"), title: k === "offres" ? "nouvelles offres" : k === "suivi" ? "échéances atteintes" : "en erreur" }, String(counts[k])) : null)));
+  work();
+  $("state").replaceChildren(...[T(S.stored ? `Base locale : ${plural(S.stored, "annonce")}` + (S.last_run ? `, collectées ${ago(S.last_run)}` : "") + (S.next_run ? `. Prochaine collecte ${ago(S.next_run)}` : "") : "Aucune annonce collectée")]);
+  const label = T(S.running ? "Arrêter la collecte" : "Collecter les annonces"), cut = label.indexOf(" ");
+  $("run").lastElementChild.replaceChildren(raw(label.slice(0, cut)), h("span", { class: "long" }, raw(label.slice(cut)))); $("run").setAttribute("aria-label", label); $("run").firstElementChild.style.display = S.running ? "none" : ""; $("version").textContent = "v" + S.version; $("run").className = "btn" + (S.running ? "" : " primary");
+}
+/* --- Bandeau : ce que NidoJob est en train de faire --- */
+let report = null, lost = 0, stale = false, refill = null;
+function progressText(p) {
+  if (p.saving) return `${plural(p.read, "offre lue", "offres lues")}, enregistrement dans la base`;
+  return p.read ? `${plural(p.read, "offre lue", "offres lues")}${p.total > p.read ? ` sur ${p.total}` : ""}` : "lecture en cours";
+}
+function work() {
+  const p = S.progress || {}, out = [];
+  if (lost > 1) out.push(h("div", { class: "card lost" }, h("strong", null, h("span", { class: "spin" }), "NidoJob ne répond pas"), h("div", { class: "small muted" }, "Nouvel essai automatique. L'affichage peut être en retard.")));
+  else if (S.running) {
+    const part = p.total ? Math.min(1, p.read / p.total) : null, done = p.of > 1 || part !== null ? (p.index + (part || 0)) / p.of : null;
+    out.push(h("div", { class: "card" }, h("strong", null, h("span", { class: "spin" }), S.stopping ? "Arrêt de la collecte" : "Collecte en cours", p.of > 1 ? ` (source ${p.index + 1} sur ${p.of})` : ""),
+      h("div", { class: "small" }, p.name ? `${p.name} : ${progressText(p)}` : "Démarrage"),
+      h("div", { class: "small muted" }, "La liste n'est pas encore complète. Vous pouvez continuer à utiliser NidoJob."),
+      h("div", { class: "gauge" + (done === null ? " unknown" : "") }, done === null ? null : h("i", { style: `width:${Math.max(3, Math.round(done * 100))}%` }))));
+  } else if (report) {
+    const bad = report.problems.length;
+    out.push(h("div", { class: "card" + (bad ? " lost" : "") }, h("div", { class: "between" }, h("div", { class: "what" }, h("strong", null, report.stopped ? "Collecte arrêtée" : "Collecte terminée"),
+      h("div", { class: "small" }, `${plural(report.read, "offre lue", "offres lues")}, ${plural(report.new, "nouvelle", "nouvelles")}` + (report.new && S.searches.length ? `, dont ${plural(report.kept, "retenue", "retenues")} par vos filtres` + (report.blind ? ` et ${report.blind} au texte non lu.` : ".") : ".")),
+      bad ? h("div", { class: "small" }, "À vérifier : " + report.problems.join(", ")) : null),
+      h("button", { class: "close", title: "Fermer", "aria-label": "Fermer ce message", onclick: () => { report = null; work(); } }, svg("M6 6l12 12M18 6L6 18")))));
+  }
+  if (stale && out.length) out[0].append(h("button", { class: "btn small", style: "margin-top:9px", onclick: () => { stale = false; draw(); work(); scrollTo(0, 0); } }, "Mettre la liste à jour"));
+  $("work").classList.toggle("over", !S.running && lost < 2); $("work").replaceChildren(...out);
+}
+/* État d'une source, dans Entreprises et Connecteurs. */
+function sourceState(id) {
+  const p = S.progress || {};
+  if (!S.running) return null;
+  if (p.source === id) return h("div", { class: "small" }, h("span", { class: "spin" }), "Collecte en cours : " + progressText(p));
+  return (p.waiting || []).includes(id) ? h("div", { class: "small muted" }, "En attente de son tour") : null;
+}
+function draw() { refill = null; $("view").replaceChildren(...[VIEWS[tab]()].flat()); }
+$("run").onclick = act(async () => { if (!S.running) { collect(); return; } await api("collect/stop", "POST"); S.stopping = true; work(); });
+function collect(only) {
+  const list = [...S.sites.filter(s => s.kind !== "import" && (only ? "site:" + s.id === only : s.enabled)).map(s => ["site:" + s.id, s.name, s.last_run, s]), ...S.networks.filter(n => n.enabled && !only).map(n => ["net:" + n.key, n.name, n.last_run, null])];
+  if (!list.length) { toast("Ajoutez d'abord une entreprise ou activez un connecteur"); return; }
+  const words = f => f.titles.length || f.keywords.length;
+  const usable = f => f.titles.length || f.keywords.length || f.companies.length;
+  const active = S.searches.filter(f => f.enabled), picked = new Set(list.map(x => x[0])), chosen = new Set(active.map(f => f.id));
+  const targeted = new Set(list.filter(x => x[3] && x[3].can_target && active.some(words)).map(x => x[3].id));
+  const warn = h("div"), check = () => { const on = active.filter(f => chosen.has(f.id)); const aim = list.some(x => x[3] && picked.has(x[0]) && targeted.has(x[3].id)); const need = aim || [...picked].some(p => p.startsWith("net:")); const ok = aim ? on.some(words) : on.some(usable);
+    warn.replaceChildren(need && !ok ? h("div", { class: "note" }, "Une collecte ciblée a besoin d'un filtre avec un titre ou un mot-clé (une entreprise suffit pour les connecteurs).") : ""); return !need || ok; };
+  const set = (group, id) => e => { e.target.checked ? group.add(id) : group.delete(id); check(); };
+  const row = ([id, name, last, s]) => h("div", { class: "row", style: "justify-content:space-between" }, h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, onchange: set(picked, id) }), h("span", null, name, h("span", { class: "muted small" }, last ? "  collecté " + ago(last) : "  jamais collecté"))),
+    !s ? h("span", { class: "muted small" }, "selon les filtres") : s.can_target ? h("select", { style: "width:auto", "aria-label": "Étendue pour " + name, onchange: e => { e.target.value === "f" ? targeted.add(s.id) : targeted.delete(s.id); check(); } }, h("option", { value: "f", selected: targeted.has(s.id) }, "Selon les filtres"), h("option", { value: "t", selected: !targeted.has(s.id) }, "Toutes les offres" + (s.pages ? ` (${Math.max(1, Math.round(s.pages * 1.6 / 60))} min)` : ""))) : h("span", { class: "muted small" }, "toutes les offres"));
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Collecter les annonces"), closeBtn()),
+    h("p", { class: "muted" }, "Les annonces sont copiées dans la base locale. Rien d'autre n'est lu sur les sites ensuite."),
+    h("h3", { style: "margin-top:14px" }, "Sources"), list.map(row),
+    h("h3", { style: "margin-top:14px" }, "Filtres utilisés pour cibler"), active.length ? h("div", { class: "checks" }, active.map(f => h("label", null, h("input", { type: "checkbox", checked: true, onchange: set(chosen, f.id) }), f.name))) : h("p", { class: "muted" }, "Aucun filtre actif."), warn),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { if (!picked.size) throw new Error("Choisissez au moins une source"); if (!check()) throw new Error("Choisissez un filtre avec un titre ou un mot-clé");
+      await api("collect", "POST", { sources: [...picked], filters: [...chosen], targeted: [...targeted] }); report = null; S.running = true; S.progress = {}; wasRunning = true; dlg.close(); frame(); scrollTo(0, 0); setTimeout(poll, 400); }) }, "Lancer la collecte")));
+  check();
+}
+let wasRunning = false, revision = null, pollTimer;
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    if (document.hidden || $("app").hidden) return;
+    S = await api("state", "GET", undefined, true); lost = 0;
+    const ended = wasRunning && !S.running;
+    if (ended || S.revision !== revision) {
+      // Une source vient d'être enregistrée : ses offres sont déjà consultables.
+      offers = await loadOffers(true); await find(true); revision = S.revision;
+      if (ended) report = S.report;
+      const typing = $("view").contains(document.activeElement) && document.activeElement.matches("input,select,textarea");
+      if (tab === "offres" && scrollY > 300) stale = true;   // ne pas déplacer ce que l'on est en train de lire
+      else if (typing || dlg.open) { if (refill) refill(); }
+      else draw();
+    } else if (S.running && !dlg.open && (tab === "sites" || tab === "connecteurs") && !$("view").contains(document.activeElement)) draw();
+    if (S.running) report = null;
+    wasRunning = S.running; frame();
+  } catch { lost += 1; if (S && !$("app").hidden) work(); }
+  finally { pollTimer = setTimeout(poll, S && S.running ? 1500 : 4000); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+pollTimer = setTimeout(poll, 4000);
+
+/* --- Tri : un choix par vue, retenu par le navigateur --- */
+const text = key => (a, b) => (a[key] ? 0 : 1) - (b[key] ? 0 : 1) || (a[key] || "").localeCompare(b[key] || "", "fr", { sensitivity: "base", numeric: true });
+const published = o => o.posted || o.first_seen.slice(0, 10), recent = key => (a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0;
+const lastEvent = o => o.events.reduce((d, v) => v.day > d ? v.day : d, "");
+const SORTS = {
+  offres: { recentes: ["plus récentes", recent(published)], anciennes: ["plus anciennes", (a, b) => recent(published)(b, a)], trouvees: ["dernières trouvées", recent(o => o.first_seen)],
+    titre: ["titre", text("title")], entreprise: ["entreprise", text("company")], lieu: ["lieu", text("location")] },
+  suivi: { echeance: ["échéance", (a, b) => (a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : 0], activite: ["dernière activité", recent(lastEvent)], recentes: ["publication récente", recent(published)],
+    titre: ["titre", text("title")], entreprise: ["entreprise", text("company")], lieu: ["lieu", text("location")] } };
+const sorting = { offres: "recentes", suivi: "echeance" };
+try { const kept = JSON.parse(localStorage.getItem("nidojob.tri")) || {}; for (const k in sorting) if (Object.hasOwn(SORTS[k], kept[k])) sorting[k] = kept[k]; } catch { /* stockage indisponible */ }
+/* À égalité : publication la plus récente, puis dernière trouvée. */
+const sorted = (view, rows) => { const by = SORTS[view][sorting[view]][1]; return [...rows].sort((a, b) => by(a, b) || recent(published)(a, b) || b.id - a.id); };
+function sortSelect(view, redraw) {
+  return h("select", { "aria-label": "Trier par", onchange: e => { sorting[view] = e.target.value; try { localStorage.setItem("nidojob.tri", JSON.stringify(sorting)); } catch { /* stockage indisponible */ } redraw(); } },
+    Object.entries(SORTS[view]).map(([k, [label]]) => h("option", { value: k, selected: sorting[view] === k }, "Tri : " + label)));
+}
+
+/* --- Offres --- */
+function visible() {
+  const hit = filter.terms.length && filter.found, all = filter.search === EVERYTHING;
+  return offers.filter(o => {
+    if (filter.search && !all && !(filter.search in o.searches)) return false;
+    if (filter.source && o.source !== filter.source && !o.also.some(a => a.source === filter.source)) return false;
+    if (!all && !kept(o)) return false;
+    if ((o.closed && !filter.closed) || !filter[tracked(o) ? "followed" : { nouvelle: "fresh", vue: "seen", ecartee: "hidden" }[o.status]]) return false;
+    if (!all && !filter.blind && !tracked(o) && blind(o)) return false;
+    if (!filter.doubt && doubts(o).some(d => d !== "mots-clés")) return false;
+    return !hit || hit.found.has(o.id) || (filter.unread && hit.unread.has(o.id));
+  });
+}
+/* La recherche dans la liste suit les règles des mots-clés d'un filtre : c'est le serveur qui la fait, sur la base locale. */
+async function find(quiet) {
+  const asked = JSON.stringify(filter.terms);
+  if (!filter.terms.length) { filter.found = null; return; }
+  const r = await api("offers/find", "POST", { terms: filter.terms, everything: filter.search === EVERYTHING }, quiet);
+  if (asked === JSON.stringify(filter.terms)) filter.found = { found: new Set(r.found), unread: new Set(r.unread) };
+}
+function doubts(o) {
+  const lists = filter.search && filter.search !== EVERYTHING ? [o.searches[filter.search] || []] : Object.values(o.searches);
+  return lists.reduce((a, b) => b.length < a.length ? b : a, lists[0] || []);
+}
+const ids = o => [o.id, ...o.also.map(a => a.id)];
+async function setStatus(o, status, quiet) {
+  const before = o.status;
+  const { event } = await api("offers/status", "POST", { ids: ids(o), status });
+  if (event) o.events.push(event);
+  o.status = status; frame(); draw();
+  if (!quiet) toast(STATUS[status] + (tracked(o) && !TRACKED.includes(before) ? ", à retrouver dans l'onglet Suivi" : ""), status === "ecartee" ? () => setStatus(o, before, true) : null);
+}
+/* Marque ces nouvelles offres comme vues. Annuler ne reprend que celles qui n'ont pas changé d'état entre-temps. */
+async function markSeen(rows) {
+  const chosen = new Set(rows.map(o => o.id));
+  const change = async (from, to) => {
+    const some = offers.filter(o => chosen.has(o.id) && o.status === from);
+    if (some.length) await api("offers/status", "POST", { ids: some.flatMap(ids), status: to });
+    some.forEach(o => o.status = to); frame(); draw(); return some.length;
+  };
+  const n = await change("nouvelle", "vue");
+  toast(plural(n, "offre marquée comme vue", "offres marquées comme vues"), () => change("vue", "nouvelle"));
+}
+let shown = 60;
+const VIEWS = {};
+VIEWS.offres = () => {
+  if (!S.searches.length || (!S.sites.length && !S.networks.some(n => n.enabled))) return welcome();
+  const list = h("div"), count = h("span", { class: "count muted", role: "status" });
+  let turn = 0;
+  /* Montre que la liste se met à jour, puis applique le choix. */
+  const apply = async work => {
+    const mine = ++turn;
+    count.classList.remove("flash"); count.replaceChildren(h("span", { class: "spin" }), "Mise à jour de la liste"); [...list.children].slice(1).forEach(e => e.classList.add("wait"));
+    await new Promise(z => setTimeout(z, 30));   // laisse le navigateur l'afficher avant de calculer
+    try { if (work) await work(); } catch (e) { toast(e.message); }
+    if (mine !== turn) return;
+    fill(); count.classList.add("flash");
+  };
+  const fill = () => {
+    const rows = sorted("offres", visible());
+    // Ce qu'une option masque : les offres qu'elle ajouterait à la liste.
+    const without = (key, test) => { const chosen = filter[key]; filter[key] = true; const n = visible().filter(test).length; filter[key] = chosen; return n; };
+    const unread = filter.terms.length && filter.found ? without("unread", o => filter.found.unread.has(o.id)) : 0;
+    const unknown = filter.search === EVERYTHING ? 0 : without("blind", o => blind(o) && !tracked(o));
+    const fresh = rows.filter(o => o.status === "nouvelle"), near = rows.slice(0, shown).filter(o => o.status === "nouvelle"), scope = filter.search === EVERYTHING ? offers.length : offers.filter(o => sure(o) || (filter.blind && kept(o))).length;
+    count.textContent = T(plural(rows.length, "offre affichée", "offres affichées") + (scope > rows.length ? ` sur ${scope}` : "") + (S.running ? ", collecte en cours" : ""));
+    list.replaceChildren(
+      h("div", { class: "head" }, count,
+        fresh.length ? h("span", { class: "seenall" }, h("span", { class: "small muted" }, "Marquer comme vues :"),
+          near.length && near.length < fresh.length ? h("button", { class: "btn small", onclick: act(() => markSeen(near)) }, plural(near.length, "nouvelle affichée", "nouvelles affichées")) : null,
+          h("button", { class: "btn small", onclick: act(() => markSeen(fresh)) }, near.length < fresh.length ? `toutes les nouvelles (${fresh.length})` : plural(fresh.length, "nouvelle", "nouvelles"))) : null),
+      unknown ? h("div", { class: "between small muted", style: "margin-bottom:10px" }, h("span", null, `${plural(unknown, "autre offre répond", "autres offres répondent")} à vos autres critères, mais leur texte n'est pas lu : vos mots-clés n'ont pas pu y être cherchés.`),
+        h("button", { class: "btn small", onclick: () => { filter.blind = !filter.blind; keepBoxes(); const box = boxes.find(b => b.dataset.box === "blind").querySelector("input"); box.checked = filter.blind; apply(); } }, filter.blind ? "Les retirer" : "Les afficher")) : "",
+      unread ? h("div", { class: "between small muted", style: "margin-bottom:10px" }, h("span", null, `${plural(unread, "autre offre", "autres offres")} sans le texte de l'annonce : seuls le titre, l'entreprise et le lieu ont été cherchés.`),
+        h("button", { class: "btn small", onclick: () => { filter.unread = !filter.unread; apply(); } }, filter.unread ? "Les retirer" : "Les afficher")) : "",
+      ...rows.slice(0, shown).map(offerCard),
+      rows.length > shown ? h("button", { class: "btn", onclick: () => { shown += 60; fill(); } }, "Afficher la suite") : "",
+      rows.length || unknown ? "" : h("div", { class: "empty" }, h("h2", null, "Aucune offre ici"), offers.length ? "Élargissez les filtres ci-dessus." : S.running ? "La collecte est en cours." : S.stored ? "Aucune annonce de la base locale ne correspond à vos filtres. Choisissez « Toutes les annonces, même hors filtres » pour les voir." : "Lancez une collecte pour copier les annonces sur votre installation."));
+  };
+  const select = (key, options) => h("select", { "aria-label": options[0][1], onchange: e => { filter[key] = e.target.value; shown = 60; apply(); } }, options.map(([v, t]) => h("option", { value: v, selected: filter[key] === String(v) }, t)));
+  const tally = test => { const n = offers.filter(o => (filter.search === EVERYTHING || (filter.blind ? kept(o) : sure(o) || tracked(o) && kept(o))) && test(o)).length; return n ? ` (${n})` : ""; };
+  const open = status => tally(o => o.status === status && !o.closed);
+  const boxes = [["fresh", "Nouvelles" + open("nouvelle")], ["seen", "Déjà vues" + open("vue")], ["followed", "Suivies" + tally(o => tracked(o) && !o.closed)], ["hidden", "Masquées" + open("ecartee")],
+    ["closed", "Retirées du site" + tally(o => o.closed)], ["doubt", "Infos manquantes"], ["blind", "Texte non lu"]].map(([key, label]) =>
+    h("label", { class: "check", "data-box": key }, h("input", { type: "checkbox", checked: filter[key], onchange: e => { filter[key] = e.target.checked; keepBoxes(); shown = 60; apply(); } }), label));
+  const sources = [...S.sites.map(s => ["site:" + s.id, s.name]), ...S.networks.filter(n => n.enabled || offers.some(o => o.source === "net:" + n.key)).map(n => ["net:" + n.key, n.name])];
+  const bar = h("div", { class: "bar" },
+    h("div", { class: "words" }, chips(filter.terms, "Mots-clés, puis Entrée", () => { shown = 60; apply(find); }, "l-words", "Mots-clés dans l'annonce"),
+      h("p", { class: "help" }, "Un seul mot-clé suffit pour garder l'offre, comme dans un filtre.")),
+    h("select", { "aria-label": "Filtre", onchange: act(async e => {
+      const before = filter.search; filter.search = e.target.value; shown = 60;
+      if ((before === EVERYTHING) !== (filter.search === EVERYTHING)) { await apply(async () => { offers = await loadOffers(); await find(); }); draw(); } else await apply();
+    }) }, [["", "Tous les filtres"], ...S.searches.map(s => [String(s.id), s.name]), [EVERYTHING, "Toutes les annonces, même hors filtres"]].map(([v, t]) => h("option", { value: v, selected: filter.search === v }, t))),
+    select("source", [["", "Toutes les sources"], ...sources]), sortSelect("offres", () => { shown = 60; apply(); }),
+    h("div", { class: "row small boxes", role: "group", "aria-label": "Afficher" }, h("span", { class: "muted" }, "Afficher :"), boxes));
+  fill(); refill = fill;
+  return [S.notify_error ? h("div", { class: "note err" }, "Notification non envoyée : " + S.notify_error) : "", bar, list];
+};
+function offerTags(o, sheet) {
+  return [o.status === "vue" && !sheet ? h("span", { class: "tag" }, "Déjà vue") : null, ...(o.contracts.length ? o.contracts.map(c => h("span", { class: "tag" }, c)) : []), o.remote ? h("span", { class: "tag" }, "Télétravail") : null,
+    ...doubts(o).map(d => h("span", { class: "tag warn", title: "Information manquante : impossible de dire si ce critère de votre filtre est rempli" }, MISSING[d] || d)),
+    sheet ? null : o.places.length > 1 ? h("span", { class: "tag ok" }, "Publiée sur " + o.places.length + " sites : " + o.places.map(p => sourceName(p.source)).join(", ")) : sourceName(o.source) !== o.company ? h("span", { class: "tag" }, sourceName(o.source)) : null,
+    !sheet && (tracked(o) || o.status === "ecartee") ? h("span", { class: o.status === "ecartee" ? "tag" : "tag ok" }, STATUS[o.status]) : null, o.closed ? h("span", { class: "tag err" }, "Retirée du site") : null];
+}
+function offerCard(o) {
+  const stop = fn => act(async e => { e.stopPropagation(); await fn(); });
+  return h("article", { class: "card offer" + (o.status === "nouvelle" ? " new" : ["vue", "ecartee"].includes(o.status) ? " seen" : ""), onclick: e => { if (!e.target.closest("button,a")) openOffer(o); } },
+    h("div", null, h("h3", null, h("a", { href: "#", style: "color:inherit;text-decoration:none", onclick: e => { e.preventDefault(); openOffer(o); } }, raw(o.title))),
+      h("div", { class: "meta" }, (o.company || o.location) ? raw([o.company, o.location].filter(Boolean).join(" · ")) : "Lieu non précisé"), h("div", { class: "tags" }, offerTags(o))),
+    h("div", null, h("div", { class: "when" }, o.posted ? "Publiée le " + day(o.posted) : "Trouvée le " + day(o.first_seen)),
+      h("div", { class: "acts", style: "margin-top:8px" },
+        tracked(o) && o.status !== "suivie" ? h("button", { class: "btn small", onclick: () => openOffer(o) }, "Voir le suivi") : [h("button", { class: "btn small" + (o.status === "suivie" ? " on" : ""), onclick: stop(() => setStatus(o, o.status === "suivie" ? "vue" : "suivie")) }, o.status === "suivie" ? "Suivie" : "Suivre"),
+        h("button", { class: "btn small", onclick: stop(() => setStatus(o, o.status === "ecartee" ? "vue" : "ecartee")) }, o.status === "ecartee" ? "Réafficher" : "Masquer")])));
+}
+const phone = () => matchMedia("(max-width:640px)").matches;
+/* Sur téléphone, ces blocs sont repliés : le texte de l'annonce se voit dès l'ouverture. */
+const fold = (title, content, open, changed) => h("details", { class: "fold", open, ontoggle: e => changed && changed(e.target.open) }, h("summary", null, title), content);
+async function openOffer(o) {
+  if (o.status === "nouvelle") setStatus(o, "vue", true).catch(() => {});
+  const desc = h("div", { class: "desc" }, "Chargement...");
+  const where = h("div", { class: "muted" }), tags = h("div", { class: "row", style: "margin-top:8px" }), foot = h("div", { class: "foot even" }), track = h("div");
+  let unfolded = !phone();
+  const facts = () => { where.textContent = [o.company, o.location].filter(Boolean).join(" · "); tags.replaceChildren(...offerTags(o, true).filter(Boolean)); };
+  const move = (status, leave) => act(async () => { await setStatus(o, status); if (leave) dlg.close(); else actions(); });
+  const actions = () => {
+    track.replaceChildren(...(tracked(o) ? [fold([h("b", null, "Suivi"), h("span", { class: "tag ok" }, STEPS[o.status]), o.due ? h("span", { class: "small muted" }, "Échéance", " ", day(o.due)) : null], trackBox(o, move), unfolded, v => { unfolded = v; })] : []));
+    foot.replaceChildren(...(tracked(o) ? [h("button", { class: "btn left", onclick: move("vue") }, "Ne plus suivre")]
+      : [o.status === "ecartee" ? h("button", { class: "btn left", onclick: move("vue") }, "Réafficher") : h("button", { class: "btn left", onclick: move("ecartee", true) }, "Masquer"), h("button", { class: "btn", onclick: move("suivie") }, "Suivre")]),
+      h("a", { class: "btn primary", href: o.url, target: "_blank", rel: "noopener noreferrer" }, "Voir l'annonce"));
+  };
+  facts(); actions();
+  const link = p => h("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" }, sourceName(p.source));
+  const by = Object.keys(o.searches).map(id => (S.searches.find(s => s.id == id) || {}).name).filter(Boolean).join(", ");
+  const found = `trouvée le ${day(o.first_seen)}` + (by ? ` avec le filtre ${by}` : "");
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, raw(o.title)), closeBtn()),
+    where, tags,
+    o.places.length === 1 ? h("p", { class: "small muted", style: "margin:10px 0 0" }, "Publiée ", o.posted ? `le ${day(o.posted)} ` : "", "sur ", link(o.places[0]), ", " + found) : null,
+    track,
+    o.places.length > 1 ? fold([h("b", null, `Publiée sur ${o.places.length} sites`)], [h("table", null, h("tbody", null, o.places.map(p => h("tr", null, h("td", null, link(p)),
+      h("td", null, p.source === "origine" ? "Lien donné par le site d'emploi" : [p.posted ? "le " + day(p.posted) : "", p.first_seen ? "trouvée le " + day(p.first_seen) : "", p.closed ? "retirée" : ""].filter(Boolean).join(", ")))))),
+      by ? h("p", { class: "small muted" }, "Filtre : " + by) : null], !phone()) : null, desc), foot);
+  const mine = seq;
+  const read = async again => {
+    const old = [...desc.childNodes];
+    try {
+      let r = again ? { readable: true } : await api("offers/" + o.id);
+      if (r.readable) {
+        desc.replaceChildren(h("span", { class: "spin" }), T("Lecture de l'annonce sur le site"));
+        r = await api("offers/" + o.id + "/read" + (again ? "?again=1" : ""), "POST"); offers = await loadOffers(); await find(); frame();
+        const now = offers.find(x => x.id === o.id || x.also.some(a => a.id === o.id));
+        if (now) { offers[offers.indexOf(now)] = Object.assign(o, now); facts(); }
+        if (r.left) { desc.before(h("div", { class: "note" }, "Après lecture, cette annonce ne remplit pas tous les critères de vos filtres : elle sort de la liste" + (tracked(o) ? ", mais reste dans l'onglet Suivi." : "."))); }
+        if (mine === seq) dlg.addEventListener("close", () => draw(), { once: true }); else draw();
+      }
+      if (r.description) desc.replaceChildren(...readable(r.description, o.title), r.again ? h("button", { class: "btn small", style: "margin-top:12px", onclick: () => read(true) }, "Relire l'annonce sur le site") : "");
+      else desc.replaceChildren(r.excerpt ? h("p", null, raw(r.excerpt)) : "", h("p", { class: "muted small" }, 
+        r.script ? r.excerpt ? "Extrait donné par la liste d'offres. " : "Lancez une collecte pour obtenir l'extrait de cette annonce. " : null, r.script ? "Ce site n'affiche le texte complet que dans un navigateur : cliquez sur « Voir l'annonce ». L'extension Chrome (onglet Entreprises) peut ensuite l'enregistrer ici."
+        : r.sent ? "Seule la liste a été envoyée à NidoJob, sans le texte des annonces. Ouvrez cette annonce sur le site, attendez que son texte s'affiche, puis cliquez sur l'icône de l'extension Chrome et sur Envoyer."
+        : "Cette source ne fournit pas la description. Ouvrez l'annonce sur le site pour la lire."));
+    } catch (e) {
+      if (again) { desc.replaceChildren(...old); toast("Annonce non relue : " + e.message); }
+      else desc.replaceChildren(h("div", { class: "note err" }, "Description non lue : " + e.message), T("Vous pouvez ouvrir l'annonce sur le site."));
+    }
+  };
+  await read(false);
+}
+/* Beaucoup de sites affichent une suite « libellé, valeur » : elle est remise en deux colonnes. */
+const LABEL = /^(nom|titre|intitulé.*|réf.*|ref\b.*|date (de|d').*|pays|r[ée]gion|d[ée]partement|ville|lieu.*|localisation.*|business unit.*|entité|soci[ée]té|type (de |d')?(contrat|emploi|poste).*|contrat|durée.*|horaires?.*|temps de travail|domaine.*|métier.*|famille.*|filière.*|niveau.*|expérience.*|salaire.*|rémunération|statut|télétravail|catégorie.*)\s*:?$/i;
+const HEADING = /^(description|missions?|profil|informations?|votre|vos|nous)\b/i;
+function readable(text, title) {
+  const lines = text.split("\n").map(t => t.trim()).filter(Boolean), known = i => i < lines.length && lines[i].length < 50 && LABEL.test(lines[i]);
+  const line = t => h("p", { class: t.length < 90 ? "short" : "" }, raw(t));
+  const out = [], pairs = [];
+  let i = lines.findIndex((_, k) => known(k));
+  if (i >= 0 && i < 4) {
+    const start = i;
+    while (i < lines.length - 1) {
+      if (!known(i) && !(lines[i].length < 50 && (known(i + 2) || known(i + 3)))) break;
+      if (known(i + 1) || (known(i) && HEADING.test(lines[i + 1]))) { i += 1; continue; }
+      if (HEADING.test(lines[i])) break;
+      if (lines[i + 1].length > 120) break;
+      if (lines[i + 1] !== title) pairs.push([lines[i].replace(/\s*:$/, ""), lines[i + 1]]);
+      i += 2;
+    }
+    if (pairs.length > 2) out.push(h("dl", { class: "fields" }, pairs.map(([k, v]) => [h("dt", null, raw(k)), h("dd", null, raw(v))])));
+    else i = start;
+  } else i = 0;
+  return [...out, ...lines.slice(pairs.length > 2 ? i : 0).filter((t, k) => k || t !== title).map(line)];
+}
+
+/* --- Suivi --- */
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
+const journal = o => [...o.events].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id);
+const daysTo = iso => Math.round((new Date(iso.slice(0, 10)) - new Date(today())) / 864e5);
+function near(iso) {
+  const n = daysTo(iso);
+  return n === 0 ? "aujourd'hui" : n === -1 ? "hier" : n === 1 ? "demain" : n < 0 ? `il y a ${plural(-n, "jour")}` : `dans ${plural(n, "jour")}`;
+}
+function trackBox(o, move) {
+  const log = h("div");
+  const paint = adding => {
+    const text = h("textarea", { maxlength: 2000, placeholder: "Réponse reçue, appel avec le recruteur...", "aria-label": "Note" }), when = h("input", { type: "date", value: today(), "aria-label": "Date de la note" });
+    const save = act(async () => {
+      if (!text.value.trim() || !when.value) { toast("Écrivez une note et indiquez sa date"); return; }
+      o.events.push(await api("events", "POST", { offer_id: o.id, day: when.value, text: text.value })); draw(); paint();
+    });
+    log.replaceChildren(h("div", { class: "between" }, h("h3", null, "Journal"), adding ? null : h("button", { class: "btn small", onclick: () => paint(true) }, "Ajouter une note")),
+      adding ? h("form", { onsubmit: e => e.preventDefault() }, text, h("div", { class: "between" }, when, h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => paint() }, "Annuler"), h("button", { type: "button", class: "btn small primary", onclick: save }, "Enregistrer")))) : "",
+      o.events.length ? h("ol", null, journal(o).map(v => h("li", null, h("span", { class: "when" }, day(v.day)), h("span", { class: "grow" }, v.status ? h("strong", null, STATUS[v.status]) : v.text),
+        h("button", { title: "Supprimer cette ligne", "aria-label": "Supprimer cette ligne", onclick: act(async () => { await api("events/" + v.id, "DELETE"); o.events.splice(o.events.indexOf(v), 1); draw(); paint(adding); }) }, "×")))) : adding ? "" : h("p", { class: "small muted", style: "margin:6px 0 0" }, "Rien de noté pour l'instant."));
+    if (adding) text.focus();
+  };
+  paint();
+  return h("section", { class: "track", "aria-label": "Suivi" },
+    h("div", null, h("h3", null, "Où en êtes-vous ?"), h("div", { class: "steps" }, TRACKED.map(k => h("button", { "aria-pressed": String(o.status === k), onclick: o.status === k ? null : move(k) }, STEPS[k])))),
+    ENDED.includes(o.status) ? null : h("label", { class: "between" }, h("span", null, h("strong", { style: "font-size:.95rem" }, "Prochaine échéance"), h("br"), h("span", { class: "small muted" }, "Relance, entretien")),
+      h("input", { type: "date", value: o.due || "", onchange: act(async e => { const due = e.target.value || null; await api("offers/due", "POST", { ids: ids(o), due }); o.due = due; frame(); draw(); }) })), log);
+}
+function trackCard(o) {
+  const events = journal(o), stage = events.find(v => v.status === o.status), note = events.find(v => !v.status), ended = ENDED.includes(o.status);
+  const when = iso => [day(iso), h("span", { class: "muted" }, " · " + near(iso))];
+  const DATED = { suivie: "Suivie", postulee: "Envoyée", entretien: "Étape du", proposition: "Reçue", refusee: "Refus", sans_suite: "Sans suite" };
+  const late = !ended && o.due && daysTo(o.due) <= 0;
+  // Candidature envoyée, rien de noté depuis deux semaines et aucune échéance à venir.
+  const quiet = o.status === "postulee" && events.length && !o.due ? -daysTo(events[0].day) : 0;
+  const rows = [["Publiée", o.posted ? when(o.posted) : null], ["Trouvée", o.posted ? null : when(o.first_seen)], [DATED[o.status], stage ? when(stage.day) : null],
+    ["Échéance", ended ? null : o.due ? h("span", { class: late ? "late" : "" }, when(o.due)) : h("span", { class: "muted" }, "Aucune")],
+    ["Note", note ? [raw(note.text.length > 110 ? note.text.slice(0, 110) + "..." : note.text), h("span", { class: "muted" }, " · " + day(note.day))] : null]].filter(r => r[1]);
+  const sources = o.places.map(p => sourceName(p.source)).filter(n => n !== o.company);
+  return h("article", { class: "card offer", onclick: e => { if (!e.target.closest("button,a")) openOffer(o); } },
+    h("div", null, h("h3", null, h("a", { href: "#", style: "color:inherit;text-decoration:none", onclick: e => { e.preventDefault(); openOffer(o); } }, raw(o.title))),
+      h("div", { class: "meta" }, raw([o.company, o.location].filter(Boolean).join(" · "))),
+      h("div", { class: "tags" }, o.contracts.map(c => h("span", { class: "tag" }, c)), o.remote ? h("span", { class: "tag" }, "Télétravail") : null, sources.length ? h("span", { class: "tag" }, sources.join(", ")) : null,
+        quiet >= 14 ? h("span", { class: "tag warn" }, `Sans nouvelle depuis ${quiet} jours`) : null, o.closed ? h("span", { class: "tag err" }, "Retirée du site") : null),
+      h("dl", { class: "fields dates" }, rows.map(([k, v]) => [h("dt", null, k), h("dd", null, v)]))),
+    o.status === "suivie" ? h("div", { class: "acts" }, h("button", { class: "btn small", onclick: act(async () => { await setStatus(o, "postulee"); }) }, "J'ai postulé")) : null);
+}
+VIEWS.suivi = () => {
+  const rows = sorted("suivi", offers.filter(tracked));
+  if (!rows.length) return h("div", { class: "empty" }, h("h2", null, "Aucune offre suivie"), "Dans l'onglet Offres, cliquez sur Suivre pour retrouver une offre ici, puis noter votre candidature et les réponses.");
+  const NAMES = { suivie: "À postuler", postulee: "Candidatures envoyées", entretien: "Entretiens", proposition: "Propositions reçues" };
+  const ended = rows.filter(o => ENDED.includes(o.status));
+  return [rows.length > 1 ? h("div", { class: "bar" }, sortSelect("suivi", draw)) : "", ...Object.entries(NAMES).map(([k, name]) => { const list = rows.filter(o => o.status === k); return list.length ? h("section", { class: "stage" }, h("h2", null, `${name} (${list.length})`), list.map(trackCard)) : ""; }),
+    ended.length ? h("details", { class: "stage", open: rows.length === ended.length }, h("summary", null, `Terminées (${ended.length})`), ended.map(trackCard)) : ""];
+};
+function welcome() {
+  const steps = [[S.searches.length, "Enregistrez un filtre", "Titres, lieux, contrats et mots à exclure.", "recherches", () => editSearch()],
+    [S.sites.length || S.networks.some(n => n.enabled), "Ajoutez une source", "La page emploi d'une entreprise, ou un site d'emploi dans Connecteurs.", "sites", () => addSite()]];
+  return [h("div", { class: "head" }, h("h2", null, "Deux étapes pour commencer")), ...steps.map(([done, t, d, to, go]) => h("div", { class: "card line" }, h("div", { class: "grow" }, h("h3", null, t), h("div", { class: "muted" }, d)),
+    done ? h("span", { class: "tag ok" }, "Fait") : h("button", { class: "btn primary", onclick: () => { tab = to; frame(); draw(); go(); } }, "Commencer")))];
+}
+
+/* --- Boîte de dialogue --- */
+function show(...kids) { dlg.replaceChildren(...kids); dlg.classList.toggle("sheet", !!dlg.querySelector(".dlg > .head")); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+const closeBtn = () => h("button", { class: "close", title: "Fermer", "aria-label": "Fermer", onclick: () => dlg.close() }, svg("M6 6l12 12M18 6L6 18"));
+dlg.addEventListener("click", e => { if (e.target === dlg && !dlg.dataset.keep) dlg.close(); });
+dlg.addEventListener("close", () => { delete dlg.dataset.keep; seq++; });
+function ask(title, text, label, fn) {
+  show(h("div", { class: "dlg" }, h("h2", null, title), h("p", null, text)), h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"),
+    h("button", { class: "btn danger", onclick: act(async () => { await fn(); dlg.close(); await refresh(); draw(); }) }, label)));
+}
+
+/* --- Recherches --- */
+VIEWS.recherches = () => [h("div", { class: "head" }, h("h2", null, "Filtres"), h("button", { class: "btn primary", onclick: () => editSearch() }, "Nouveau filtre")),
+  S.searches.length ? "" : h("div", { class: "empty" }, h("h2", null, "Aucun filtre"), "Un filtre réunit vos critères : titre, entreprise, mots-clés, exclusions, lieu, contrat. Il cible la collecte, puis trie la base locale."),
+  ...S.searches.map(s => h("div", { class: "card line wrap" }, h("div", { class: "grow" }, h("h3", null, s.name), h("div", { class: "muted small" }, summary(s)),
+    h("div", { class: "small", style: "margin-top:4px" }, s.enabled ? h("a", { href: "#", onclick: e => { e.preventDefault(); if (filter.search === EVERYTHING) { filter.search = String(s.id); refresh().then(draw); } filter.search = String(s.id); tab = "offres"; frame(); draw(); } }, `${plural(s.total, "offre")}` + (s.fresh ? `, dont ${plural(s.fresh, "nouvelle")}` : "") + (s.blind ? `, et ${s.blind} au texte non lu` : "")) : "En pause", s.enabled && !s.collected ? h("span", { class: "tag warn", style: "margin-left:8px", title: "Les critères ont changé depuis la dernière collecte : les sources ciblées peuvent être incomplètes" }, "À collecter") : null)),
+    h("button", { class: "btn small", onclick: () => editSearch(s) }, "Modifier"),
+    toggle(s.enabled, "Activer " + s.name, v => saveSearch({ ...s, enabled: v }, s.id))))];
+function summary(s) {
+  return [s.titles.length && "Titre : " + s.titles.join(" ou "), s.companies.length && "Entreprise : " + s.companies.join(" ou "), s.keywords.length && "Mots-clés : " + s.keywords.join(" ou "), s.exclude.length && "Sans : " + s.exclude.join(", "),
+    s.places.length && "Lieu : " + s.places.map(p => p.label + (p.type === "commune" && p.rayon ? ` +${p.rayon} km` : "")).join(" ou ") + (s.remote ? " ou télétravail" : ""), s.contracts.length && s.contracts.join(" ou "), s.max_age && `Moins de ${s.max_age} jours`].filter(Boolean).join(" · ") || "Toutes les offres";
+}
+const pickSearch = s => ({ name: s.name, titles: s.titles, companies: s.companies, keywords: s.keywords, exclude: s.exclude, places: s.places, contracts: s.contracts, remote: s.remote, max_age: s.max_age, sites: s.sites, networks: s.networks, enabled: s.enabled, notify: s.notify });
+async function saveSearch(s, id) { const r = await api("searches" + (id ? "/" + id : ""), id ? "PUT" : "POST", pickSearch(s)); await refresh(); draw(); return r.id; }
+function toggle(on, label, fn) {
+  return h("span", { class: "switch" }, h("input", { type: "checkbox", role: "switch", "aria-label": label, checked: !!on, onchange: async e => { const v = e.target.checked; try { await fn(v); } catch (err) { e.target.checked = !v; toast(err.message); } } }), h("span"));
+}
+function chips(list, placeholder, changed, id, label) {
+  const box = h("div", { class: "chips" });
+  const add = () => { const parts = input.value.split(",").map(x => x.trim()).filter(Boolean), fresh = [...new Set(parts)].filter(p => !list.includes(p)); input.value = ""; more.hidden = true; if (!fresh.length) return; list.push(...fresh); fill(); changed(); };
+  // enterkeyhint : sans lui, le clavier d'un téléphone propose « Suivant » et quitte le champ.
+  const input = h("input", { type: "text", id, placeholder, maxLength: 100, enterkeyhint: "enter", autocapitalize: "none", "aria-label": label, onkeydown: e => {
+    if (e.key === "Enter") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !input.value && list.length) { list.pop(); fill(); changed(); } },
+    // La virgule passe par la valeur : les claviers de téléphone ne la signalent pas toujours comme une touche.
+    oninput: () => { if (input.value.includes(",")) add(); more.hidden = !input.value.trim(); }, onblur: () => add() });
+  const more = h("button", { type: "button", class: "more", hidden: true, onpointerdown: e => e.preventDefault(), onclick: () => { add(); input.focus(); } }, "Ajouter");
+  // Le champ reste en place, pour garder le curseur et le clavier ouverts.
+  const fill = () => { box.querySelectorAll(".chip").forEach(c => c.remove()); input.before(...list.map(t => h("span", { class: "chip" }, t, h("button", { type: "button", "aria-label": "Retirer " + t, onclick: () => { list.splice(list.indexOf(t), 1); fill(); changed(); } }, "×")))); input.placeholder = T(list.length ? "Ajouter un autre" : placeholder); };
+  box.append(input, more); fill();
+  return box;
+}
+function places(list, changed) {
+  const box = h("div", { class: "chips" }), menu = h("div", { class: "menu", hidden: true }); let timer;
+  const input = h("input", { type: "text", id: "f-place", placeholder: "Ville, département, région ou code postal", autocomplete: "off", oninput: () => { clearTimeout(timer); timer = setTimeout(look, 180); }, onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); menu.firstChild && menu.firstChild.click(); } if (e.key === "ArrowDown" && menu.firstChild) { e.preventDefault(); menu.firstChild.focus(); } } });
+  const look = async () => { const q = input.value; const found = q.trim().length < 2 ? [] : await api("places?q=" + encodeURIComponent(q)).catch(() => []); if (q !== input.value) return;
+    menu.replaceChildren(...found.map(p => h("button", { type: "button", onkeydown: e => { const n = e.key === "ArrowDown" ? e.target.nextSibling : e.key === "ArrowUp" ? e.target.previousSibling || input : null; if (n) { e.preventDefault(); n.focus(); } }, onclick: () => { if (!list.some(x => x.label === p.label)) list.push(p); input.value = ""; menu.hidden = true; fill(); input.focus(); changed(); } }, p.label))); menu.hidden = !found.length; };
+  const fill = () => box.replaceChildren(...list.map((p, i) => h("span", { class: "chip" }, p.label, p.type === "commune" ? h("select", { "aria-label": "Rayon autour de " + p.label, onchange: e => { p.rayon = +e.target.value; changed(); } }, [0, 10, 20, 30, 50, 80, 100].map(r => h("option", { value: String(r), selected: p.rayon === r }, r ? `+ ${r} km` : "sans rayon"))) : null,
+    h("button", { type: "button", "aria-label": "Retirer " + p.label, onclick: () => { list.splice(i, 1); fill(); changed(); } }, "×"))), input);
+  fill();
+  const wrap = h("div", { class: "pick" }, box, menu); wrap.addEventListener("focusout", () => setTimeout(() => { if (!wrap.contains(document.activeElement)) menu.hidden = true; }, 150));
+  return wrap;
+}
+function editSearch(old) {
+  const s = old ? structuredClone(old) : { name: "", titles: [], companies: [], keywords: [], exclude: [], places: [], contracts: [], remote: false, max_age: 0, sites: null, networks: null, enabled: true, notify: true };
+  const out = h("div", { class: "preview", role: "status" }, "Ajoutez un critère pour voir les offres déjà collectées qui correspondent."); let timer; const mine = ++seq;
+  const changed = () => { clearTimeout(timer); timer = setTimeout(async () => {
+    try { const r = await api("searches/preview", "POST", { ...pickSearch(s), name: s.name || "aperçu" }); if (mine !== seq) return;
+      out.replaceChildren(h("strong", null, r.total ? `${plural(r.count, "offre correspond", "offres correspondent")} sur ${r.total} déjà collectées` + (r.blind ? `. ${r.blind} de plus à vérifier : leur texte n'est pas encore lu.` : "") : "Aucune offre collectée pour le moment : l'aperçu viendra après la première collecte."),
+        r.sample.length ? h("ul", null, r.sample.map(o => h("li", null, raw([o.title, o.location].filter(Boolean).join(" · "))))) : ""); } catch (e) { out.textContent = T(e.message); } }, 300); };
+  const sourcePick = () => { const all = [...S.sites.map(x => ["sites", x.id, x.name]), ...S.networks.filter(n => n.enabled).map(n => ["networks", n.key, n.name])];
+    const boxes = h("div", { class: "checks", hidden: s.sites === null && s.networks === null }, all.map(([k, id, name]) => h("label", null, h("input", { type: "checkbox", checked: s[k] === null || s[k].includes(id), onchange: e => {
+      for (const g of ["sites", "networks"]) if (s[g] === null) s[g] = all.filter(a => a[0] === g).map(a => a[1]); s[k] = e.target.checked ? [...s[k], id] : s[k].filter(x => x !== id); changed(); } }), name)));
+    return [h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.sites === null && s.networks === null, onchange: e => { if (e.target.checked) { s.sites = s.networks = null; boxes.hidden = true; boxes.querySelectorAll("input").forEach(i => i.checked = true); } else { s.sites = all.filter(a => a[0] === "sites").map(a => a[1]); s.networks = all.filter(a => a[0] === "networks").map(a => a[1]); boxes.hidden = false; } changed(); } }), "Toutes les sources, y compris celles ajoutées plus tard"), boxes]; };
+  const name = h("input", { type: "text", id: "f-name", maxLength: 80, value: s.name, placeholder: "Exemple : Chef de projet, Cotentin", oninput: e => s.name = e.target.value });
+  dlg.dataset.keep = "1";
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, old ? "Modifier le filtre" : "Nouveau filtre"), closeBtn()),
+    h("label", { class: "f", for: "f-name" }, "Nom"), name,
+    h("label", { class: "f", for: "f-titles" }, "Titre du poste"), chips(s.titles, "Exemple : chef de projet, puis Entrée", changed, "f-titles"),
+    h("p", { class: "help" }, "Un seul suffit. Les mots peuvent être dans n'importe quel ordre. \"chef de projet\" entre guillemets : expression exacte. dévelop* : début de mot."),
+    h("label", { class: "f", for: "f-co" }, "Entreprise"), chips(s.companies, "Exemple : Airbus, Entrée", changed, "f-co"), h("p", { class: "help" }, "Facultatif. Suffit, seule, pour suivre une entreprise par les connecteurs."),
+    h("label", { class: "f", for: "f-kw" }, "Mots-clés dans l'annonce"), chips(s.keywords, "Exemple : python, Entrée", changed, "f-kw"), h("p", { class: "help" }, "Facultatif. L'annonce doit en citer au moins un, dans son titre, son extrait ou son texte. Une annonce au texte non lu est mise de côté."),
+    h("label", { class: "f", for: "f-ex" }, "Exclure"), chips(s.exclude, "Exemple : stage, senior", changed, "f-ex"), h("p", { class: "help" }, "Écarte l'offre si son titre ou le nom de l'entreprise contient l'un de ces mots."),
+    h("label", { class: "f", for: "f-place" }, "Lieu"), places(s.places, changed),
+    h("label", { class: "check", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: s.remote, onchange: e => { s.remote = e.target.checked; changed(); } }), "Accepter aussi le télétravail complet, où que ce soit"),
+    h("label", { class: "f" }, "Contrat"), h("div", { class: "checks" }, S.contracts.map(c => h("label", null, h("input", { type: "checkbox", checked: s.contracts.includes(c), onchange: e => { s.contracts = e.target.checked ? [...s.contracts, c] : s.contracts.filter(x => x !== c); changed(); } }), c))), h("p", { class: "help" }, "Aucune case cochée : tous les contrats."),
+    h("label", { class: "f", for: "f-age" }, "Date de publication"), h("select", { id: "f-age", onchange: e => { s.max_age = +e.target.value; changed(); } }, [[0, "Toutes"], [7, "Moins de 7 jours"], [15, "Moins de 15 jours"], [30, "Moins de 30 jours"], [90, "Moins de 3 mois"]].map(([v, t]) => h("option", { value: String(v), selected: s.max_age === v }, t))),
+    h("label", { class: "f" }, "Sources"), sourcePick(),
+    h("label", { class: "f" }, "Alerte"), h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.notify, onchange: e => s.notify = e.target.checked }), "Me prévenir des nouvelles offres"), out),
+    h("div", { class: "foot" }, old ? h("button", { class: "btn danger left", onclick: () => ask("Supprimer le filtre ?", `« ${old.name} » sera supprimé. Les offres restent dans la base locale.`, "Supprimer", () => api("searches/" + old.id, "DELETE")) }, "Supprimer") : null,
+      h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"),
+      h("button", { class: "btn primary", onclick: act(async () => { if (!s.name.trim()) { s.name = s.titles[0] || s.companies[0] || s.keywords[0] || ""; if (!s.name) { name.focus(); throw new Error("Donnez un nom au filtre"); } }
+        const id = await saveSearch(s, old && old.id); dlg.close(); const found = S.searches.find(x => x.id === id); toast(`Filtre enregistré : ${plural(found ? found.total : 0, "annonce")} dans la base locale`); }) }, "Enregistrer")));
+  if (old) changed(); else name.focus();
+}
+
+/* --- Entreprises --- */
+const stateTag = x => x.status === "erreur" ? h("span", { class: "tag err" }, "En erreur") : x.status === "partiel" ? h("span", { class: "tag warn" }, "Partiel") : x.status === "ok" ? h("span", { class: "tag ok" }, "OK") : h("span", { class: "tag" }, "En attente");
+VIEWS.sites = () => [h("div", { class: "head" }, h("h2", null, "Pages emploi d'entreprises"), h("div", { class: "row" }, h("button", { class: "btn", onclick: extensionDialog }, "Extension Chrome"), h("button", { class: "btn primary", onclick: () => addSite() }, "Ajouter une entreprise"))),
+  S.sites.length ? "" : h("div", { class: "empty" }, h("h2", null, "Aucune entreprise"), "Collez l'adresse d'une page emploi : l'outil cherche comment la lire et vous montre les offres trouvées."),
+  ...S.sites.map(s => h("div", { class: "card" }, h("div", { class: "line wrap" }, h("div", { class: "grow" }, h("div", { class: "row" }, h("h3", null, s.name), sourceState("site:" + s.id) ? null : s.enabled ? stateTag(s) : h("span", { class: "tag" }, "En pause")),
+    h("div", { class: "muted small" }, h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url.replace(/^https?:\/\//, "").slice(0, 60)), ` · ${s.method}`),
+    sourceState("site:" + s.id) || h("div", { class: "muted small" }, s.last_run ? s.kind === "import" ? `${plural(s.offers, "annonce")}, dernier collage ${ago(s.last_run)}` : `Collecté ${ago(s.last_run)} : ${plural(s.last_count || 0, "offre")}` + (s.total > s.last_count ? ` sur ${s.total} annoncées` : "") : `Pas encore collecté (${plural(s.offers, "offre")} de l'aperçu)`),
+    s.offers && S.searches.length ? h("div", { class: "small" }, h("a", { href: "#", onclick: act(async e => { e.preventDefault(); filter.source = "site:" + s.id; const all = !s.kept; if (all !== (filter.search === EVERYTHING) || filter.search) { filter.search = all ? EVERYTHING : ""; offers = await loadOffers(); await find(); } tab = "offres"; frame(); draw(); scrollTo(0, 0); }) },
+      s.kept ? `${plural(s.kept, "offre correspond", "offres correspondent")} à vos filtres` : "Aucune ne correspond à vos filtres : voir les annonces"), ` sur ${s.offers} en base`) : ""),
+    s.kind === "import" ? h("button", { class: "btn small", onclick: () => pasteDialog(s) }, "Coller une page") : h("button", { class: "btn small", disabled: S.running, onclick: () => collect("site:" + s.id) }, "Collecter"),
+    s.offers ? emptyBtn("site:" + s.id, s.name) : null, h("button", { class: "btn small", onclick: () => editSite(s) }, "Modifier"), toggle(s.enabled, "Activer " + s.name, async v => { await api("sites/" + s.id, "PUT", { enabled: v }); await refresh(); draw(); })),
+    s.message && s.enabled ? h("div", { class: "note" + (s.status === "erreur" ? " err" : "") }, s.message) : ""))];
+/* Vide la base locale pour une source. Les offres suivies et masquées sont gardées, sauf demande. */
+async function emptyDialog(source, name) {
+  const n = await api("stock?source=" + encodeURIComponent(source)), also = { tracked: false, hidden: false };
+  const go = h("button", { class: "btn danger", onclick: act(async () => { const r = await api("empty", "POST", { source, ...also }); dlg.close(); offers = await loadOffers(); await find(); await refresh(); draw(); toast(plural(r.removed, "annonce supprimée", "annonces supprimées")); }) });
+  const count = () => { const total = n.others + (also.tracked ? n.tracked : 0) + (also.hidden ? n.hidden : 0); go.disabled = !total; go.textContent = T("Supprimer " + plural(total, "annonce")); };
+  const box = (key, label, help) => n[key] ? h("div", { style: "margin-top:12px" }, h("label", { class: "check" }, h("input", { type: "checkbox", onchange: e => { also[key] = e.target.checked; count(); } }), label), h("p", { class: "help" }, help)) : null;
+  count();
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Vider les annonces de " + name), closeBtn()),
+    h("p", null, "Les annonces de cette source sont retirées de la base locale. La source reste en place : une nouvelle collecte ou un nouvel envoi les ajoutera de nouveau."),
+    box("tracked", `Supprimer aussi ${plural(n.tracked, "offre suivie", "offres suivies")}`, "Vos étapes, échéances et notes seront perdues."),
+    box("hidden", `Supprimer aussi ${plural(n.hidden, "offre masquée", "offres masquées")}`, "Elles pourront revenir comme nouvelles à la prochaine collecte.")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), go));
+}
+const emptyBtn = (source, name) => h("button", { class: "btn small", disabled: S.running, "aria-label": "Vider les annonces de " + name, onclick: act(() => emptyDialog(source, name)) }, "Vider");
+function editSite(s) {
+  const name = h("input", { type: "text", id: "s-name", value: s.name, maxLength: 80 });
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Modifier"), closeBtn()), h("label", { class: "f", for: "s-name" }, "Nom de l'entreprise"), name),
+    h("div", { class: "foot" }, h("button", { class: "btn danger left", onclick: () => ask("Supprimer cette entreprise ?", `« ${s.name} » et ses ${s.offers} offres seront supprimées, y compris celles que vous suivez.`, "Supprimer", () => api("sites/" + s.id, "DELETE")) }, "Supprimer"),
+      h("button", { class: "btn primary", onclick: act(async () => { await api("sites/" + s.id, "PUT", { name: name.value }); dlg.close(); await refresh(); draw(); }) }, "Enregistrer")));
+}
+function addSite() {
+  const url = h("input", { type: "url", id: "s-url", placeholder: "https://jobs.exemple.fr/offres", onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); go.click(); } } });
+  const out = h("div", { role: "status" }), foot = h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"));
+  const go = h("button", { class: "btn primary", onclick: act(async () => {
+    const mine = ++seq; out.replaceChildren(); foot.replaceChildren(foot.firstChild);
+    const { id } = await api("analyses", "POST", { url: url.value.trim() });
+    for (;;) {
+      const r = await api("analyses/" + id); if (mine !== seq) return;
+      if (r.done) { r.error ? out.replaceChildren(h("div", { class: "note err" }, r.error), h("button", { class: "btn", onclick: () => pasteDialog(null, url.value) }, "Coller la page depuis mon navigateur"), h("button", { class: "btn", style: "margin-left:8px", onclick: extensionDialog }, "Extension Chrome")) : found(id, r.result); return; }
+      out.replaceChildren(h("p", { class: "muted" }, h("span", { class: "spin" }), r.step)); await new Promise(z => setTimeout(z, 700));
+    } }) }, "Analyser");
+  const read = address => { url.value = address; go.click(); };
+  const feedPick = r => {
+    if (!r.feeds.length || (r.feed && r.feeds.length < 2)) return "";
+    const pick = h("select", { "aria-label": "Flux RSS" }, r.feeds.map(f => h("option", { value: f.url, selected: f.url === r.feed }, f.label)));
+    return h("div", { class: "feeds" }, h("p", { class: "help" }, r.feed ? "Ce site propose plusieurs flux. Vous pouvez en choisir un plus précis :" : "Ce site publie aussi ses offres en flux RSS : une seule lecture par collecte, mais souvent les offres récentes seulement."),
+      h("div", { class: "row", style: "flex-wrap:nowrap" }, pick, h("button", { class: "btn", style: "white-space:nowrap", onclick: () => read(pick.value) }, r.feed ? "Lire ce flux" : "Utiliser le flux")));
+  };
+  const found = (id, r) => {
+    const name = h("input", { type: "text", id: "s-name", value: r.company || "", maxLength: 80 });
+    out.replaceChildren(h("div", { class: "preview" }, h("strong", null, `${plural(r.total, "offre trouvée", "offres trouvées")}`), h("div", { class: "small" }, "Méthode : " + r.method)), r.warning ? h("div", { class: "note" }, r.warning) : "",
+      r.sample.length ? h("table", null, h("tbody", null, r.sample.map(o => h("tr", null, h("td", null, raw(o.title)), h("td", null, o.location || "Lieu à lire dans l'offre"), h("td", null, day(o.posted)))))) : h("p", { class: "muted" }, r.feed ? "Ce flux est valide, mais ne contient aucune offre aujourd'hui." : "Le compte existe mais ne publie aucune offre aujourd'hui."), feedPick(r),
+      h("p", { class: "help" }, "Vérifiez que ce sont bien des offres avant d'ajouter."), h("label", { class: "f", for: "s-name" }, "Nom de l'entreprise"), name);
+    foot.append(h("button", { class: "btn primary", onclick: act(async () => { await api("sites", "POST", { analysis: id, name: name.value }); dlg.close(); await refresh(); draw(); toast("Entreprise ajoutée. Lancez une collecte pour copier toutes ses annonces."); }) }, "Ajouter"));
+  };
+  dlg.dataset.keep = "1";
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Ajouter une entreprise"), closeBtn()), h("label", { class: "f", for: "s-url" }, "Adresse de sa page emploi ou d'un flux RSS"), h("div", { class: "row", style: "flex-wrap:nowrap" }, url, go),
+    h("p", { class: "help" }, "La page qui liste les offres donne le meilleur résultat. Une page d'accueil « Carrières » ou un flux RSS d'offres marchent aussi."), out), foot);
+  url.focus();
+}
+
+function extensionDialog() {
+  const code = t => h("strong", null, t);
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Extension Chrome"), closeBtn()),
+    h("p", null, "Pour les sites que NidoJob ne peut pas lire seul : vous ouvrez la page dans Chrome, un clic l'envoie ici. Elle enregistre une liste d'offres, ou le texte complet d'une annonce."),
+    h("p", { class: "muted small" }, "Sur un ordinateur seulement : Chrome pour Android n'accepte pas les extensions."),
+    h("h3", { style: "margin-top:14px" }, "Installer"),
+    h("ol", null, h("li", null, "Téléchargez l'extension avec le bouton ci-dessous, puis décompressez-la dans un dossier que vous garderez."),
+      h("li", null, "Dans Chrome, ouvrez l'adresse ", code("chrome://extensions"), " et activez le ", code("Mode développeur"), " en haut à droite."),
+      h("li", null, "Cliquez sur ", code("Charger l'extension non empaquetée"), " et choisissez le dossier ", code("nidojob-extension"), "."),
+      h("li", null, "Cliquez sur la pièce de puzzle à droite de la barre d'adresse, puis sur l'épingle à côté de NidoJob : son icône reste visible."),
+      h("li", null, "Revenez sur cette page NidoJob, cliquez sur l'icône, sur ", code("Relier"), ", puis ", code("Autoriser"), ". Une coche confirme la liaison.")),
+    h("h3", { style: "margin-top:14px" }, "Utiliser"),
+    h("p", null, "Affichez une liste d'offres ou une annonce, cliquez sur l'icône, puis sur ", code("Envoyer"), ". Pour la page suivante, affichez-la et recommencez."),
+    h("p", null, "Si les offres ne sont pas reconnues, choisissez ", code("Montrer une offre sur la page"), " et cliquez sur le titre de l'une d'elles : NidoJob retrouve les autres et retient cet exemple pour ce site."),
+    h("h3", { style: "margin-top:14px" }, "Mettre à jour"),
+    h("p", null, "Téléchargez la nouvelle version, remplacez le contenu du dossier, puis cliquez sur la flèche de rechargement dans ", code("chrome://extensions"), ".")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Fermer"), h("a", { class: "btn primary", href: "api/extension.zip", download: `nidojob-extension-${S.extension}.zip` }, `Télécharger (version ${S.extension})`)));
+}
+
+function pasteDialog(site, address) {
+  let html = ""; const out = h("div", { role: "status" });
+  const url = h("input", { type: "url", id: "p-url", value: site ? site.url : address || "", placeholder: "https://jobs.exemple.fr/offres" });
+  const zone = h("div", { class: "chips", contentEditable: "true", tabIndex: 0, role: "textbox", "aria-label": "Zone de collage", style: "min-height:90px;padding:12px;cursor:text", onkeydown: e => { if (!e.ctrlKey && !e.metaKey && e.key !== "Tab" && e.key !== "Escape") e.preventDefault(); }, onpaste: async e => {
+    e.preventDefault(); html = e.clipboardData.getData("text/html"); if (!html) { out.replaceChildren(h("div", { class: "note err" }, "Aucun lien dans ce qui a été collé. Copiez la page elle-même (Ctrl+A puis Ctrl+C), pas son adresse.")); return; }
+    out.replaceChildren(h("p", { class: "muted" }, h("span", { class: "spin" }), "Lecture"));
+    try {
+      if (site) { const r = await api(`sites/${site.id}/paste`, "POST", { url: url.value, html }); out.replaceChildren(h("div", { class: "preview" }, `${plural(r.read, "annonce lue", "annonces lues")}, dont ${plural(r.added, "nouvelle")}. Vous pouvez coller la page suivante.`)); await refresh(); return; }
+      const { id } = await api("analyses/paste", "POST", { url: url.value, html }); const r = (await api("analyses/" + id)).result; const name = h("input", { type: "text", id: "p-name", value: r.company || "", maxLength: 80 });
+      out.replaceChildren(h("div", { class: "preview" }, h("strong", null, plural(r.total, "annonce trouvée", "annonces trouvées"))), h("table", null, h("tbody", null, r.sample.map(o => h("tr", null, h("td", null, raw(o.title)), h("td", null, o.location || ""))))), h("label", { class: "f", for: "p-name" }, "Nom de l'entreprise"), name,
+        h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn primary", onclick: act(async () => { const made = await api("sites", "POST", { analysis: id, name: name.value }); await refresh(); draw(); toast("Annonces ajoutées à la base locale"); pasteDialog(S.sites.find(x => x.id === made.id)); }) }, "Ajouter")));
+    } catch (err) { out.replaceChildren(h("div", { class: "note err" }, err.message)); } } }, h("span", { class: "muted" }, "Cliquez ici, puis Ctrl+V"));
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, site ? "Coller une page : " + site.name : "Coller une page"), closeBtn()),
+    h("p", null, "Pour les sites que NidoJob ne peut pas lire lui-même : c'est vous qui ouvrez la page, il range les annonces."),
+    h("ol", null, h("li", null, "Ouvrez la liste d'offres dans votre navigateur. Filtrez-la d'abord sur le site pour réduire le nombre de pages."), h("li", null, "Sélectionnez tout et copiez : Ctrl+A puis Ctrl+C."), h("li", null, "Collez ci-dessous. Recommencez pour chaque page.")),
+    site ? "" : [h("label", { class: "f", for: "p-url" }, "Adresse de la page"), url], h("label", { class: "f" }, "Page copiée"), zone, out)); zone.focus();
+  dlg.dataset.keep = "1"; dlg.addEventListener("close", () => draw(), { once: true });
+}
+
+/* --- Connecteurs --- */
+VIEWS.connecteurs = () => [h("div", { class: "head" }, h("h2", null, "Sites d'emploi")), h("p", { class: "muted" }, "À chaque collecte, un connecteur activé envoie les titres, entreprises et lieux des filtres choisis au site. Les autres critères s'appliquent ensuite à la base locale."),
+  ...S.networks.map(n => {
+    const set = v => api("networks/" + n.key, "PUT", { enabled: v }).then(() => refresh()).then(draw);
+    return h("div", { class: "card" }, h("div", { class: "line" }, h("div", { class: "grow" }, h("div", { class: "row" }, h("h3", null, n.name), n.enabled && !sourceState("net:" + n.key) ? stateTag(n) : null), h("div", { class: "muted small" }, n.note),
+      sourceState("net:" + n.key) || (n.last_run ? h("div", { class: "muted small" }, `Collecté ${ago(n.last_run)} : ${plural(n.last_count || 0, "offre lue", "offres lues")}` + (n.offers ? `, ${n.offers} en base` : "")) : "")),
+      n.offers ? emptyBtn("net:" + n.key, n.name) : null, toggle(n.enabled, "Activer " + n.name, async v => { if (v && n.key === "linkedin") { draw(); show(h("div", { class: "dlg" }, h("h2", null, "Activer LinkedIn ?"), h("p", null, n.note)), h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { await set(true); dlg.close(); }) }, "Activer"))); return; } await set(v); })),
+      n.message && n.enabled ? h("div", { class: "note" + (n.status === "erreur" ? " err" : "") }, n.message) : ""); })];
+
+/* --- Réglages --- */
+VIEWS.reglages = () => {
+  const s = { ...S.settings }; const service = h("select", { id: "r-service", onchange: e => s.notify_service = e.target.value }, h("option", { value: "" }, "Notification dans Home Assistant"), s.notify_service ? h("option", { value: s.notify_service, selected: true }, s.notify_service) : null);
+  if (S.addon) api("notify-services").then(list => service.replaceChildren(h("option", { value: "" }, "Notification dans Home Assistant"), ...list.map(x => h("option", { value: x, selected: x === s.notify_service }, x)))).catch(() => {});
+  const target = h("div"); const drawTarget = () => target.replaceChildren(...(s.notify_mode === "ha" ? [h("label", { class: "f", for: "r-service" }, "Destination"), service] : s.notify_mode === "off" ? [] : [h("label", { class: "f", for: "r-url" }, s.notify_mode === "ntfy" ? "Adresse du sujet ntfy" : "Adresse du webhook"), h("input", { type: "url", id: "r-url", value: s.notify_url, placeholder: s.notify_mode === "ntfy" ? "https://ntfy.sh/mon-sujet" : "https://", oninput: e => s.notify_url = e.target.value }), h("p", { class: "help" }, s.notify_mode === "webhook" ? "Reçoit un JSON : title, message, url." : "")]));
+  const modes = [["ha", "Home Assistant"], ["ntfy", "ntfy"], ["webhook", "Webhook"], ["off", "Aucune"]].filter(([k]) => S.addon || k !== "ha"); if (!S.addon && s.notify_mode === "ha") s.notify_mode = "off";
+  drawTarget();
+  const save = async () => { await api("settings", "PUT", s); S.settings = s; };
+  const file = h("input", { type: "file", id: "r-file", accept: ".json,application/json", hidden: true, "aria-label": "Fichier de sauvegarde", onchange: act(async () => { const chosen = file.files[0]; if (!chosen) return; const text = await chosen.text(); file.value = ""; await importDialog(text); }) });
+  return [h("div", { class: "head" }, h("h2", null, "Réglages")), h("div", { class: "card" },
+    h("label", { class: "f", style: "margin-top:0", for: "r-auto" }, "Collecte"), h("select", { id: "r-auto", onchange: e => s.auto = +e.target.value }, [[0, "Manuelle uniquement"], [24, "Automatique, une fois par jour"], [72, "Automatique, tous les 3 jours"], [168, "Automatique, une fois par semaine"]].map(([v, t]) => h("option", { value: String(v), selected: s.auto === v }, t))),
+    h("p", { class: "help" }, "Manuelle : rien n'est lu sur les sites sans que vous cliquiez sur « Collecter les annonces ». Les notifications ne concernent que la collecte automatique."),
+    h("label", { class: "f", for: "r-mode" }, "Notifications"), h("select", { id: "r-mode", onchange: e => { s.notify_mode = e.target.value; drawTarget(); } }, modes.map(([k, t]) => h("option", { value: k, selected: s.notify_mode === k }, t))), target,
+    h("div", { class: "row", style: "margin-top:18px" }, h("button", { class: "btn primary", onclick: act(async () => { await save(); toast("Réglages enregistrés"); }) }, "Enregistrer"), h("button", { class: "btn", onclick: act(async () => { await save(); await api("notify-test", "POST"); toast("Notification envoyée"); }) }, "Enregistrer et tester"))),
+    h("div", { class: "card" }, h("h3", null, "Sauvegarde"), h("p", { class: "help" }, "Un fichier avec vos filtres, vos entreprises, vos connecteurs activés, vos réglages et les annonces de votre suivi, notes et échéances comprises. Les autres annonces n'y sont pas. Ce fichier est personnel : gardez-le pour vous."),
+      h("div", { class: "row", style: "margin-top:12px" }, h("a", { class: "btn", href: "api/backup", download: "nidojob.json" }, "Exporter"), h("button", { class: "btn", onclick: () => file.click() }, "Importer"), file)),
+    h("p", { class: "muted small" }, `NidoJob ${S.version}. Vos filtres et vos offres restent sur votre installation.`)];
+};
+
+async function importDialog(text) {
+  let content; try { content = JSON.parse(text); } catch { content = null; }
+  if (!content || typeof content !== "object" || Array.isArray(content)) throw new Error("Ce fichier n'est pas une sauvegarde de NidoJob, ou il est abîmé");
+  const r = await api("backup", "POST", content), auto = { 0: "Manuelle uniquement", 24: "Automatique, une fois par jour", 72: "Automatique, tous les 3 jours", 168: "Automatique, une fois par semaine" }[r.auto] || "Automatique";
+  const row = (name, ...value) => [h("dt", null, name), h("dd", null, value)];
+  show(h("div", { class: "dlg" }, h("div", { class: "head" }, h("h2", null, "Importer cette sauvegarde ?"), closeBtn()),
+    h("dl", { class: "about" }, row("Filtres", h("div", null, plural(r.filters, "ajouté")), r.replaced ? h("div", null, plural(r.replaced, "remplacé") + ", de même nom") : null),
+      row("Entreprises", h("div", null, plural(r.sites, "ajoutée")), r.known ? h("div", null, plural(r.known, "déjà présente") + ", sans changement") : null),
+      row("Suivi", h("div", null, plural(r.tracked, "annonce ajoutée", "annonces ajoutées")), r.followed ? h("div", null, plural(r.followed, "déjà suivie") + ", sans changement") : null),
+      row("Connecteurs", r.networks.length ? raw(r.networks.join(", ")) : "Aucun"), row("Collecte", auto)),
+    h("p", { class: "help" }, "Vos connecteurs et vos réglages actuels seront remplacés. Les annonces que vous suivez déjà ici ne changent pas.")),
+    h("div", { class: "foot" }, h("button", { class: "btn", onclick: () => dlg.close() }, "Annuler"), h("button", { class: "btn primary", onclick: act(async () => { await api("backup?apply=true", "POST", content); dlg.close(); await refresh(); draw(); toast("Sauvegarde importée"); }) }, "Importer")));
+}
+
+/* --- Connexion (hors Home Assistant) --- */
+function showLogin() {
+  $("app").hidden = true; dlg.dataset.keep = "1"; const pw = h("input", { type: "password", id: "pw", autocomplete: "current-password", onkeydown: e => { if (e.key === "Enter") ok.click(); } });
+  const ok = h("button", { class: "btn primary", onclick: act(async () => { await api("login", "POST", { password: pw.value }); dlg.close(); await start(); }) }, "Se connecter");
+  show(h("div", { class: "dlg" }, h("h2", null, "NidoJob"), h("label", { class: "f", for: "pw" }, "Mot de passe"), pw), h("div", { class: "foot" }, ok)); pw.focus();
+}
+dlg.addEventListener("cancel", e => { if ($("app").hidden) e.preventDefault(); });
+async function start() {
+  try { await refresh(); wasRunning = S.running; revision = S.revision; draw(); $("boot").hidden = true; }
+  catch (e) { if (dlg.open) $("boot").hidden = true; else { $("boot").hidden = false; $("boot").replaceChildren(h("span", null, "NidoJob n'a pas pu se charger : " + e.message), h("button", { class: "btn", onclick: act(start) }, "Réessayer")); } }
+}
+start();
+</script>
+</body>
+</html>
