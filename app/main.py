@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import hmac
 import io
@@ -37,6 +38,8 @@ EXTENSION = Path(__file__).parent / "extension"
 EXTENSION_VERSION = json.loads((EXTENSION / "manifest.json").read_text())["version"]
 INGRESS_PEER = "172.30.32.2"
 ADDON = bool(os.environ.get("SUPERVISOR_TOKEN"))
+# L'image est la même sur dev et main : la configuration de dev annonce la branche.
+DEV = os.environ.get("NIDOBYTE_BRANCH") == "dev"
 PASSWORD = os.environ.get("NIDOJOB_PASSWORD", "")
 
 store: Store
@@ -64,9 +67,15 @@ async def lifespan(_app):
 app = FastAPI(title="NidoJob", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@functools.lru_cache(maxsize=1)
+def _signature(key: str, password: str) -> str:
+    # Calcul volontairement lent, fait une seule fois : un cookie volé n'aide pas à retrouver le mot de passe.
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(key), n=2**14, r=8, p=1, dklen=32).hex()
+
+
 def _cookie() -> str:
     # Le mot de passe entre dans la signature : le changer déconnecte tout le monde.
-    return hmac.new(bytes.fromhex(store.get("cookie_key")), hashlib.sha256(PASSWORD.encode()).digest(), hashlib.sha256).hexdigest()
+    return _signature(store.get("cookie_key"), PASSWORD)
 
 
 def _ingress(request: Request) -> bool:
@@ -118,10 +127,11 @@ def english():
 @app.get("/{name}", include_in_schema=False)
 def asset(name: str):
     """Icônes et manifeste, qui permettent d'installer NidoJob sur un téléphone."""
-    kind = ASSETS.get("/" + name)
-    if not kind:
-        raise HTTPException(404, "Page introuvable")
-    return FileResponse(WEB / name, media_type=kind)
+    # Le nom du fichier vient de la liste, jamais de l'adresse demandée.
+    for path, kind in ASSETS.items():
+        if path == "/" + name:
+            return FileResponse(WEB / path[1:], media_type=kind)
+    raise HTTPException(404, "Page introuvable")
 
 
 @app.get("/api/health")
@@ -274,7 +284,7 @@ class Settings(BaseModel):
 @app.get("/api/state")
 def state():
     settings = engine.settings()
-    return {"version": VERSION, "extension": EXTENSION_VERSION, "addon": ADDON, "running": engine.busy(), "step": engine.state["step"],
+    return {"version": VERSION, "extension": EXTENSION_VERSION, "addon": ADDON, "dev": DEV, "running": engine.busy(), "step": engine.state["step"],
             "progress": {k: v for k, v in engine.progress.items() if k not in ("done", "problems")}, "stopping": engine.busy() and engine.cancelled.is_set(),
             "revision": engine.revision, "report": engine.report,
             "last_run": engine.state["last_run"], "next_run": engine.state["next_run"], "searches": store.searches(),

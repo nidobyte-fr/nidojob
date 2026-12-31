@@ -213,3 +213,16 @@ def test_fiche_avec_une_seule_suggestion():
     page = '<h1>Soudeur H/F</h1><p>Vous soudez des tuyaux en atelier.</p><h2>D\'autres offres</h2><ul><li class="result"><a href="/offres/detail/217AAAA"><h3>Officier de sécurité F/H</h3><p>Un tout autre métier.</p></a></li></ul><a href="#">Afficher plus d\'offres</a>'
     text = generic.read_detail(f"<html><body>{page}</body></html>", "https://emploi.exemple.fr/offres/detail/217WXYZ")["description"]
     assert text == "Vous soudez des tuyaux en atelier."
+
+
+def test_reconnaitre_un_controle_reste_rapide_sur_une_page_piegee():
+    import time
+    from app.generic import is_challenge
+    start = time.monotonic()
+    for piece in ("<", "<script", "<script>a", "<title", "<title>!"):
+        is_challenge(piece * 100_000)
+    assert time.monotonic() - start < 5
+    big = "x" * 21_000
+    assert is_challenge(f"<html><script>{big}</script ></html>")
+    assert not is_challenge(f"<html><title>Offres</title><script>{big}</script></html>")
+    assert not is_challenge(f'<html><script type="application/json">{big}</script></html>')

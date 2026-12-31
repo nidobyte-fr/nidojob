@@ -8,6 +8,7 @@ const EN = {
 "À postuler": "To apply", "Envoyée": "Sent", "Proposition": "Offer",
 "Le serveur ne répond pas": "The server is not responding", "Connexion nécessaire": "Sign-in required", "Annuler": "Cancel", "Fermer": "Close", "Abandonner": "Cancel",
 "à l'instant": "just now", "jamais": "never", "Site d'origine": "Original site", "Site supprimé": "Deleted site",
+"Branche": "Branch", "Version de test, qui peut encore changer.": "Test version, may still change.",
 "Passer en mode jour": "Switch to light mode", "Passer en mode nuit": "Switch to dark mode", "Code source sur GitHub": "Source code on GitHub",
 "nouvelles offres": "new jobs", "échéances atteintes": "deadlines reached", "en erreur": "in error",
 "Aucune annonce collectée": "No jobs collected yet", "Arrêter la collecte": "Stop collecting", "Collecter les annonces": "Collect jobs", "lecture en cours": "reading",

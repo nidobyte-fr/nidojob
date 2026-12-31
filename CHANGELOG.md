@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7
+
+- Sécurité : une page piégée ne peut plus bloquer la collecte en ralentissant sa lecture.
+- Installé depuis la branche `dev`, NidoJob s'appelle « NidoJob (dev) » et affiche un repère « DEV ».
+- Accès par le port direct : signature de connexion renforcée. Il faut se reconnecter une fois.
+
 ## 0.5.6
 
 - NidoJob passe en **bêta** sur la branche publique du dépôt.

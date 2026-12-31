@@ -44,17 +44,44 @@ _CHALLENGE = re.compile(r"(cf-chl-|/cdn-cgi/challenge-platform|_Incapsula_Resour
                         r"<title>\s*(just a moment|un instant|access denied|attention required))", re.I)
 
 
+# Aucun motif ne franchit un « < » : le temps de lecture reste proportionnel à la taille de la page.
+_BLOCK = re.compile(r"<(/?)(script|style|noscript|title)\b([^<>]*)>", re.I)
+_TAG = re.compile(r"<[^<>]+>")
+
+
+def _blocks(html: str) -> tuple[str, int, bool]:
+    """Page sans ses scripts ni ses styles, taille du plus gros script écrit dans la page, présence d'un titre."""
+    kept, position, inline, title, opened = [], 0, 0, False, None
+    for tag in _BLOCK.finditer(html):
+        closing, name = bool(tag[1]), tag[2].lower()
+        if opened is None:
+            if not closing:
+                opened = (name, tag)
+        elif closing and name == opened[0]:
+            start = opened[1]
+            content = html[start.end():tag.start()]
+            if name == "title":
+                title = title or bool(content.strip())
+            else:
+                kept.append(html[position:start.start()])
+                position = tag.end()
+                attributes = start[3].lower()
+                if name == "script" and "src=" not in attributes and "json" not in attributes:
+                    inline = max(inline, len(content))
+            opened = None
+    kept.append(html[position:])
+    return " ".join(kept), inline, title
+
+
 def is_challenge(html: str) -> bool:
     """Page de contrôle anti-robot servie à la place du contenu, souvent avec un code 200."""
-    text = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", html)
-    words = len(re.sub(r"<[^>]+>", " ", text).split())
+    text, inline, title = _blocks(html)
+    words = len(_TAG.sub(" ", text).split())
     if words > 120:
         return False
     if _CHALLENGE.search(html):
         return True
     # Presque aucun texte, pas de titre, et un gros script illisible dans la page elle-même.
-    inline = max((len(s) for s in re.findall(r"(?is)<script(?![^>]*\bsrc=)(?![^>]*json)[^>]*>(.*?)</script>", html)), default=0)
-    title = re.search(r"(?is)<title[^>]*>\s*\S.*?</title>", html)
     return words < 15 and not title and inline > 20000
 
 

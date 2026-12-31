@@ -68,6 +68,12 @@ def test_addon_ingress_ou_mot_de_passe(monkeypatch):
         assert c.get("/api/state").status_code == 200 and "x-frame-options" not in c.get("/").headers
 
 
+def test_repere_de_la_branche_dev(client, monkeypatch):
+    assert client.get("/api/state").json()["dev"] is False
+    monkeypatch.setattr(main, "DEV", True)
+    assert client.get("/api/state").json()["dev"] is True
+
+
 def test_docker_ne_croit_pas_l_adresse_ingress():
     with TestClient(main.app, client=("172.30.32.2", 1)) as c:
         assert c.get("/api/state").status_code == 401
