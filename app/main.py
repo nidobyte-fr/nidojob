@@ -36,7 +36,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 DATA = Path(os.environ.get("NIDOJOB_DATA", "/data"))
 WEB = Path(__file__).parent / "web"
 EXTENSION = Path(__file__).parent / "extension"
-EXTENSION_VERSION = json.loads((EXTENSION / "manifest.json").read_text())["version"]
+EXTENSION_VERSION = json.loads((EXTENSION / "manifest.json").read_text(encoding="utf-8"))["version"]
 INGRESS_PEER = "172.30.32.2"
 ADDON = bool(os.environ.get("SUPERVISOR_TOKEN"))
 # L'image est la même sur dev et main : la configuration de dev annonce la branche.

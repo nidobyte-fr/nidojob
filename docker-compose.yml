@@ -1,15 +1,14 @@
-# Installation sans Home Assistant. Lancer avec : docker compose up -d --build
+# Copier .env.example sous le nom .env, le remplir, puis : docker compose up -d
 services:
   nidojob:
-    build: .
+    image: ghcr.io/nidobyte-fr/nidojob:${NIDOJOB_VERSION:-0.5.9}
     container_name: nidojob
     restart: unless-stopped
     environment:
-      # Obligatoire hors Home Assistant : sans mot de passe, l'accès est refusé.
+      # Obligatoire : sans mot de passe, l'accès est refusé.
       NIDOJOB_PASSWORD: ${NIDOJOB_PASSWORD:?définissez NIDOJOB_PASSWORD dans un fichier .env}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       TZ: Europe/Paris
-      # Seulement sur la branche dev : affiche le repère « DEV » dans la page.
-      NIDOBYTE_BRANCH: dev
     ports:
       - "8101:8099"
     volumes:

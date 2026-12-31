@@ -16,7 +16,7 @@ import httpx
 
 from . import VERSION
 
-USER_AGENT = f"NidoJob/{VERSION} (outil personnel auto-heberge; +https://github.com/nidobyte-fr/hassio-addons)"
+USER_AGENT = f"NidoJob/{VERSION} (outil personnel auto-heberge; +https://github.com/nidobyte-fr/nidojob)"
 MAX_BYTES = 6_000_000
 DELAY = float(os.environ.get("NIDOJOB_DELAY", "1.0"))
 # Uniquement pour les tests automatiques, qui servent des pages sur 127.0.0.1.

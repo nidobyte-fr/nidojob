@@ -1,7 +1,10 @@
-**/__pycache__
+.git
+.github
+.venv
+.env
 .pytest_cache
+/data
 tests
 tools
-data
-.env
+**/__pycache__
 *.md

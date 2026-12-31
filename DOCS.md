@@ -1,13 +1,71 @@
 # NidoJob
 
+## Installer
+
+Les réglages sont les mêmes partout : des variables d'environnement, décrites dans
+[.env.example](.env.example). `NIDOJOB_PASSWORD` est obligatoire hors Home Assistant.
+
+### Add-on Home Assistant
+
+Ajoutez le dépôt [nidobyte-fr/hassio-addons](https://github.com/nidobyte-fr/hassio-addons) à la boutique,
+puis installez NidoJob. La page s'ouvre depuis le panneau latéral, sans mot de passe. Pour l'ouvrir
+aussi par une adresse à part, définissez **admin_password** dans la configuration, puis donnez un numéro
+au port 8099 dans la partie **Réseau**.
+
+### Docker
+
+1. Récupérez `docker-compose.yml` et `.env.example`.
+2. Copiez `.env.example` sous le nom `.env`, puis indiquez le mot de passe.
+3. Lancez `docker compose up -d`. La page est sur le port 8101.
+
+### Sur votre serveur, sans conteneur
+
+NidoJob est une application web Python (ASGI). Elle ne vise aucun système en particulier ; il faut
+Python 3.11 ou plus récent, et aucun autre outil.
+
+1. Téléchargez une [version publiée](https://github.com/nidobyte-fr/nidojob/releases), ou clonez le dépôt.
+2. Copiez `.env.example` sous le nom `.env`, puis indiquez le mot de passe.
+3. Lancez `python start.py` : il installe les dépendances dans `.venv`, puis démarre la page sur
+   `http://127.0.0.1:8101`.
+
+Le démarrage automatique, l'utilisateur système et le proxy restent à votre choix. Pour un gestionnaire de
+services, la commande est `python start.py`, à lancer dans n'importe quel dossier. Pour utiliser votre
+propre serveur ASGI, le module est `app.main:app`, avec **un seul** processus ; `python start.py --prepare`
+installe sans démarrer et affiche la commande complète.
+
+### Accès depuis Internet
+
+Passez par un proxy HTTPS, jamais par le port directement. Les liens de la page sont relatifs : un
+sous-dossier convient aussi. Dix mots de passe faux en cinq minutes bloquent la connexion.
+
+## Mettre à jour
+
+- **Add-on** : depuis la boutique.
+- **Docker** : récupérez le nouveau `docker-compose.yml`, puis `docker compose up -d`.
+- **Serveur** : remplacez les fichiers par ceux de la nouvelle version, en gardant `.env` et `data`, puis
+  relancez `python start.py`. Les dépendances sont mises à jour si besoin.
+
+## Sauvegarder
+
+Tout tient dans un seul dossier : `/data` dans l'add-on, inclus dans les sauvegardes de Home Assistant,
+`data` en Docker et sur un serveur (`NIDOJOB_DATA` pour en changer). Arrêtez l'app avant de le copier. Il
+passe d'une installation à l'autre.
+
+**Réglages > Sauvegarde** exporte un fichier avec vos filtres, vos entreprises, vos
+connecteurs activés, vos réglages et les annonces que vous suivez, avec leur étape, leurs
+notes et leurs échéances. Il s'importe dans une autre installation. Les annonces nouvelles,
+déjà vues ou masquées n'y sont pas. À l'import, un filtre de même nom est remplacé, une
+entreprise déjà présente ou une annonce déjà suivie est gardée telle quelle, les connecteurs
+et réglages sont remplacés. Le fichier est personnel et contient l'adresse d'envoi des
+notifications : ne le partagez pas.
+
 ## Démarrer
 
-1. Ouvrez **NidoJob** dans le panneau latéral.
+1. Ouvrez la page de **NidoJob**.
 2. **Filtres > Nouveau filtre** : donnez au moins un titre de poste, puis
    un lieu et un contrat si vous le souhaitez.
 3. **Entreprises > Ajouter une entreprise** : collez l'adresse d'une page emploi,
    vérifiez l'aperçu, ajoutez. Ou activez un site dans **Connecteurs**.
-
 4. Cliquez sur **Collecter les annonces** et choisissez les sources.
 
 ## Collecte et base locale
@@ -179,39 +237,13 @@ Dans **Réglages** : Home Assistant (service `notify` au choix, ou notification 
 l'interface), ntfy, ou webhook (JSON `title`, `message`, `url`). Elles ne concernent que la
 collecte automatique.
 
-## Accès direct dans Home Assistant
-
-La page s'ouvre depuis le panneau latéral, sans réglage. Pour l'ouvrir aussi par une adresse à
-part, donnez un port à `8099/tcp` dans la partie **Réseau** de l'add-on et définissez l'option
-`admin_password`. Sans mot de passe, cet accès est refusé. Dix essais ratés le bloquent cinq minutes.
-
 ## Installer sur un téléphone
 
 Avec un accès direct en HTTPS, ouvrez NidoJob dans Chrome, puis menu à trois points et
 **Installer l'application** (ou **Ajouter à l'écran d'accueil**). Il s'ouvre alors en plein écran.
 NidoJob a besoin de joindre votre serveur : il ne fonctionne pas hors connexion.
 
-## Installer sans Home Assistant
-
-```sh
-echo "NIDOJOB_PASSWORD=un-mot-de-passe-long" > .env
-docker compose up -d --build
-```
-
-La page est sur `http://<adresse>:8101`. Pour un accès depuis Internet, placez-la
-derrière un reverse proxy en HTTPS.
-
 ## Données
-
-Tout est dans `/data/nidojob.db` (SQLite), inclus dans les sauvegardes de l'add-on.
-
-**Réglages > Sauvegarde** exporte un fichier avec vos filtres, vos entreprises, vos
-connecteurs activés, vos réglages et les annonces que vous suivez, avec leur étape, leurs
-notes et leurs échéances. Il s'importe dans une autre installation. Les annonces nouvelles,
-déjà vues ou masquées n'y sont pas. À l'import, un filtre de même nom est remplacé, une
-entreprise déjà présente ou une annonce déjà suivie est gardée telle quelle, les connecteurs
-et réglages sont remplacés. Le fichier est personnel et contient l'adresse d'envoi des
-notifications : ne le partagez pas.
 
 Les offres retirées des sites et non suivies sont oubliées après 60 jours.
 

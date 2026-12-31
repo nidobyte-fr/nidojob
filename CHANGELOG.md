@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.9
+
+- NidoJob a son propre dépôt : https://github.com/nidobyte-fr/nidojob. L'add-on Home Assistant garde
+  ses réglages et ses données.
+- Installation sans conteneur, sur votre propre serveur : `python start.py`.
+- Docker : `docker-compose.yml` utilise l'image publiée, sans la construire sur votre machine.
+
 ## 0.5.8
 
 - Réglages : export et import des filtres, entreprises, connecteurs, réglages et annonces suivies, avec leurs notes et échéances. Les annonces nouvelles, vues ou masquées n'y sont pas.
