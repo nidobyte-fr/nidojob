@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>NidoJob</title>
+<style>
+:root { color-scheme:light dark; --bg:#fff; --text:#1b2420; --muted:#5d6b65; --line:#d8dfdb; --accent:#0f6b52; --on:#fff; --err:#a3341f; }
+@media (prefers-color-scheme:dark) { :root { --bg:#19201d; --text:#e6ece9; --muted:#9aa8a2; --line:#33403a; --accent:#5ccaa3; --on:#0d1a15; --err:#f0987f; } }
+body { width:300px; margin:0; padding:16px; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,sans-serif; }
+h1 { font-size:15px; margin:0 0 8px; } p { margin:0 0 10px; } .muted { color:var(--muted); font-size:13px; } .err { color:var(--err); }
+button { width:100%; padding:10px 12px; border:0; border-radius:8px; background:var(--accent); color:var(--on); font:inherit; font-weight:600; cursor:pointer; } button:disabled { opacity:.6; cursor:default; }
+button.plain { margin-top:8px; background:transparent; color:var(--accent); border:1px solid var(--line); } button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+label { display:block; font-weight:600; margin:12px 0 4px; } input { box-sizing:border-box; width:100%; padding:8px 10px; margin-bottom:12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; }
+ul { margin:0 0 10px; padding-left:18px; } li { overflow-wrap:anywhere; }
+.spin { display:inline-block; width:12px; height:12px; margin-right:8px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s .8s linear infinite; vertical-align:-1px; } @keyframes s { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<main id="view" role="status"></main>
+<script src="words.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
